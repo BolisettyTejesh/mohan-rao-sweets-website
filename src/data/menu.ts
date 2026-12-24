@@ -6,8 +6,8 @@
  * - Do NOT invent prices, ingredients, availability, or unconfirmed descriptions.
  * - Unfamiliar local items (Akber, Chandamama, Kalakni, Mundhi, Posa) use a
  *   neutral placeholder until owner-supplied photographs are available.
- * - Confirmed items awaiting Nano Banana quota reset also safely use the
- *   neutral placeholder (no broken links, no duplicated or guessed photos).
+ * - Remaining 3 confirmed items (Chakalu, Heart Symbol Biscuits, Moon Symbol Biscuits)
+ *   safely use the placeholder until the Nano Banana quota resets (~5 hours).
  */
 
 export type MenuCategoryId =
@@ -82,8 +82,8 @@ export const MENU_ITEMS: MenuItem[] = [
     id: 'halwa-pieces',
     name: 'Halwa Pieces',
     categoryId: 'traditional-sweets',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/halwa-pieces.jpg',
+    isPlaceholder: false,
   },
 
   // Special Sweets (3)
@@ -91,8 +91,8 @@ export const MENU_ITEMS: MenuItem[] = [
     id: 'dry-fruits-laddu',
     name: 'Dry Fruits Laddu',
     categoryId: 'special-sweets',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/dry-fruits-laddu.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'akber',
@@ -135,29 +135,29 @@ export const MENU_ITEMS: MenuItem[] = [
     id: 'popu-chakodi',
     name: 'Popu Chakodi',
     categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/popu-chakodi.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'plain-orange-chakodi',
     name: 'Plain Orange Chakodi',
     categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/plain-orange-chakodi.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'colour-batani',
     name: 'Colour Batani',
     categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/colour-batani.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'green-batani',
     name: 'Green Batani',
     categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/green-batani.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'chakalu',
@@ -172,29 +172,29 @@ export const MENU_ITEMS: MenuItem[] = [
     id: 'kaja',
     name: 'Kaja',
     categoryId: 'andhra-specials',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/kaja.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'sunnunda',
     name: 'Sunnunda',
     categoryId: 'andhra-specials',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/sunnunda.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'putharekulu',
     name: 'Putharekulu',
     categoryId: 'andhra-specials',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/putharekulu.jpg',
+    isPlaceholder: false,
   },
   {
     id: 'popu-undalu',
     name: 'Popu Undalu',
     categoryId: 'andhra-specials',
-    image: null,
-    isPlaceholder: true,
+    image: '/images/menu/popu-undalu.jpg',
+    isPlaceholder: false,
   },
 
   // Biscuits & Special Items (5)
