@@ -66,6 +66,21 @@ export interface TranslationSchema {
     enquireLink: string;
     ctaButton: string;
     primaryLineLabel: string;
+    allFilterLabel: string;
+    itemCountSuffix: string;
+    callForPrice: string;
+    enquireNow: string;
+    photoPendingTitle: string;
+    photoPendingSubtitle: string;
+    secondaryLinePrefix: string;
+    jumpToLabel: string;
+    menuCategories: {
+      'traditional-sweets': string;
+      'special-sweets': string;
+      'mixtures-snacks': string;
+      'andhra-specials': string;
+      'biscuits-special-items': string;
+    };
     categories: {
       traditional: { title: string; description: string; imageAlt: string };
       'milk-based': { title: string; description: string; imageAlt: string };
@@ -213,16 +228,31 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         'Illustrative still-life of Indian sweets presented in brass and ceramic bowls on a warm cream stone surface',
     },
     sweets: {
-      eyebrow: 'Our Sweets',
-      heading: 'Explore Our Sweet Collection',
-      subheading: 'Find something sweet for every occasion.',
+      eyebrow: 'Sweets & Hots Menu',
+      heading: 'Our Sweets & Hot Specials',
+      subheading: 'Traditional flavours, freshly prepared for every occasion.',
       provisionalNotice:
-        'The categories and photographs below are provisional placeholders for preview purposes and can be replaced with confirmed menu items, prices, and photos. Please call to check current availability.',
-      sampleBadge: 'Sample category',
-      availabilityLabel: 'Availability via phone',
-      enquireLink: 'Enquire',
+        'Prices, ingredients, and daily availability can be confirmed directly by phone. Items marked with a placeholder await owner-confirmed photographs.',
+      sampleBadge: 'Photo pending',
+      availabilityLabel: 'Call for Price',
+      enquireLink: 'Enquire Now',
       ctaButton: 'Call to Check Availability',
       primaryLineLabel: 'Primary shop line:',
+      allFilterLabel: 'All Items',
+      itemCountSuffix: 'items',
+      callForPrice: 'Call for Price',
+      enquireNow: 'Enquire Now',
+      photoPendingTitle: 'Photo Pending',
+      photoPendingSubtitle: 'Enquire in store for details',
+      secondaryLinePrefix: 'Alternate line:',
+      jumpToLabel: 'Jump to category:',
+      menuCategories: {
+        'traditional-sweets': 'Traditional Sweets',
+        'special-sweets': 'Special Sweets',
+        'mixtures-snacks': 'Mixtures & Snacks',
+        'andhra-specials': 'Traditional Andhra Specials',
+        'biscuits-special-items': 'Biscuits & Special Items',
+      },
       categories: {
         traditional: {
           title: 'Traditional Indian Sweets',
@@ -408,16 +438,31 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       imageAlt: 'ఇత్తడి మరియు పింగాణీ గిన్నెలలో ఉంచిన భారతీయ మిఠాయిల నమూనా చిత్రం',
     },
     sweets: {
-      eyebrow: 'మా మిఠాయిలు',
-      heading: 'మా మిఠాయిల సేకరణను చూడండి',
-      subheading: 'ప్రతి సందర్భానికీ తగిన తీయదనాన్ని కనుగొనండి.',
+      eyebrow: 'మిఠాయిలు & హాట్స్ మెనూ',
+      heading: 'Our Sweets & Hot Specials',
+      subheading: 'ప్రతి వేడుకకూ సంప్రదాయ రుచులతో తాజాగా సిద్ధం చేయబడినవి.',
       provisionalNotice:
-        'క్రింది వర్గాలు మరియు చిత్రాలు ప్రివ్యూ కోసం తాత్కాలిక నమూనాలు మాత్రమే. నిర్ధారిత మెనూ వివరాలు, ధరలు మరియు అసలైన చిత్రాలతో వీటిని మార్చుకోవచ్చు. ప్రస్తుత లభ్యత కోసం దయచేసి కాల్ చేయండి.',
-      sampleBadge: 'నమూనా వర్గం',
-      availabilityLabel: 'ఫోన్ ద్వారా లభ్యత',
+        'ధరలు, పదార్థాలు మరియు రోజువారీ లభ్యతను ఫోన్ ద్వారా నేరుగా తెలుసుకోవచ్చు. ప్లేస్‌హోల్డర్ ఉన్న వస్తువులకు నిర్ధారిత చిత్రాలు త్వరలో జోడించబడతాయి.',
+      sampleBadge: 'చిత్రం త్వరలో',
+      availabilityLabel: 'ధర కోసం కాల్ చేయండి',
       enquireLink: 'విచారించండి',
       ctaButton: 'లభ్యత కోసం కాల్ చేయండి',
       primaryLineLabel: 'ప్రధాన ఫోన్ నంబర్:',
+      allFilterLabel: 'అన్ని వస్తువులు',
+      itemCountSuffix: 'రకాలు',
+      callForPrice: 'ధర కోసం కాల్ చేయండి',
+      enquireNow: 'విచారించండి',
+      photoPendingTitle: 'చిత్రం త్వరలో',
+      photoPendingSubtitle: 'వివరాల కోసం షాప్‌కు కాల్ చేయండి',
+      secondaryLinePrefix: 'ప్రత్యామ్నాయ నంబర్:',
+      jumpToLabel: 'వర్గాన్ని ఎంచుకోండి:',
+      menuCategories: {
+        'traditional-sweets': 'సంప్రదాయ మిఠాయిలు',
+        'special-sweets': 'ప్రత్యేక మిఠాయిలు',
+        'mixtures-snacks': 'మిక్చర్లు & స్నాక్స్',
+        'andhra-specials': 'సంప్రదాయ ఆంధ్ర స్పెషల్స్',
+        'biscuits-special-items': 'బిస్కెట్లు & ప్రత్యేక వస్తువులు',
+      },
       categories: {
         traditional: {
           title: 'సంప్రదాయ భారతీయ మిఠాయిలు',
