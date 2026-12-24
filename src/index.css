@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --color-burgundy: #641E28;
+  --color-burgundy-dark: #4E161E;
+  --color-burgundy-soft: #7A2B36;
+  --color-cream: #F8F1E5;
+  --color-cream-deep: #EFE4D2;
+  --color-cream-light: #FCF9F4;
+  --color-gold: #C49A52;
+  --color-gold-dark: #9E7838;
+  --color-gold-soft: #DCC08B;
+  --color-cocoa: #342820;
+  --color-cocoa-muted: #65554A;
+  --color-cocoa-light: #8A7A6F;
+  --color-surface: #FFFFFF;
+
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-telugu: "Noto Sans Telugu", "Inter", sans-serif;
+
+  --shadow-editorial: 0 24px 60px -28px rgba(52, 40, 32, 0.22);
+  --shadow-card: 0 12px 32px -18px rgba(52, 40, 32, 0.14);
+  --shadow-card-hover: 0 20px 44px -20px rgba(100, 30, 40, 0.18);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-cream);
+    color: var(--color-cocoa);
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  /* Telugu typography refinement: crisp Noto Sans Telugu, generous leading for vowel marks & vattulu */
+  html[lang="te"] {
+    font-family: var(--font-telugu);
+  }
+
+  html[lang="te"] h1,
+  html[lang="te"] h2,
+  html[lang="te"] h3,
+  html[lang="te"] h4 {
+    font-family: var(--font-telugu);
+    letter-spacing: 0;
+    line-height: 1.32;
+    font-weight: 600;
+  }
+
+  html[lang="te"] p,
+  html[lang="te"] li,
+  html[lang="te"] dd,
+  html[lang="te"] label,
+  html[lang="te"] input,
+  html[lang="te"] textarea {
+    line-height: 1.72;
+  }
+
+  html[lang="te"] .uppercase {
+    text-transform: none;
+    letter-spacing: 0.02em;
+  }
+}
+
+/* Subtle, refined CSS transitions respecting reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
