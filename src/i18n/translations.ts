@@ -81,6 +81,7 @@ export interface TranslationSchema {
       'andhra-specials': string;
       'biscuits-special-items': string;
     };
+    itemNames: Record<string, string>;
     categories: {
       traditional: { title: string; description: string; imageAlt: string };
       'milk-based': { title: string; description: string; imageAlt: string };
@@ -252,6 +253,34 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         'mixtures-snacks': 'Mixtures & Snacks',
         'andhra-specials': 'Traditional Andhra Specials',
         'biscuits-special-items': 'Biscuits & Special Items',
+      },
+      itemNames: {
+        'sana-boondi-laddu': 'Sana Boondi Laddu',
+        'lavu-boondi-laddu': 'Lavu Boondi Laddu',
+        papidi: 'Papidi',
+        'mysore-pak': 'Mysore Pak',
+        'white-mysore-pak': 'White Mysore Pak',
+        'halwa-pieces': 'Halwa Pieces',
+        'dry-fruits-laddu': 'Dry Fruits Laddu',
+        akber: 'Akber',
+        kalakni: 'Kalakni',
+        'mixture-mundhi': 'Mixture Mundhi',
+        'plain-mundhi': 'Plain Mundhi',
+        'dal-mundhi': 'Dal Mundhi',
+        'popu-chakodi': 'Popu Chakodi',
+        'plain-orange-chakodi': 'Plain Orange Chakodi',
+        'colour-batani': 'Colour Batani',
+        'green-batani': 'Green Batani',
+        chakalu: 'Chakalu',
+        kaja: 'Kaja',
+        sunnunda: 'Sunnunda',
+        putharekulu: 'Putharekulu',
+        'popu-undalu': 'Popu Undalu',
+        'heart-symbol-biscuits': 'Heart Symbol Biscuits',
+        'moon-symbol-biscuits': 'Moon Symbol Biscuits',
+        chandamama: 'Chandamama',
+        'lavu-posa': 'Lavu Posa',
+        'sana-posa': 'Sana Posa',
       },
       categories: {
         traditional: {
@@ -439,7 +468,7 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
     },
     sweets: {
       eyebrow: 'మిఠాయిలు & హాట్స్ మెనూ',
-      heading: 'Our Sweets & Hot Specials',
+      heading: 'మా మిఠాయిలు & హాట్ స్పెషల్స్',
       subheading: 'ప్రతి వేడుకకూ సంప్రదాయ రుచులతో తాజాగా సిద్ధం చేయబడినవి.',
       provisionalNotice:
         'ధరలు, పదార్థాలు మరియు రోజువారీ లభ్యతను ఫోన్ ద్వారా నేరుగా తెలుసుకోవచ్చు. ప్లేస్‌హోల్డర్ ఉన్న వస్తువులకు నిర్ధారిత చిత్రాలు త్వరలో జోడించబడతాయి.',
@@ -462,6 +491,34 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         'mixtures-snacks': 'మిక్చర్లు & స్నాక్స్',
         'andhra-specials': 'సంప్రదాయ ఆంధ్ర స్పెషల్స్',
         'biscuits-special-items': 'బిస్కెట్లు & ప్రత్యేక వస్తువులు',
+      },
+      itemNames: {
+        'sana-boondi-laddu': 'సన్న బూందీ లడ్డు',
+        'lavu-boondi-laddu': 'లావు బూందీ లడ్డు',
+        papidi: 'పాపిడి',
+        'mysore-pak': 'మైసూర్ పాక్',
+        'white-mysore-pak': 'తెల్ల మైసూర్ పాక్',
+        'halwa-pieces': 'హల్వా పీసులు',
+        'dry-fruits-laddu': 'డ్రై ఫ్రూట్స్ లడ్డు',
+        akber: 'అక్బర్',
+        kalakni: 'కలాక్నీ',
+        'mixture-mundhi': 'మిక్చర్ ముంధి',
+        'plain-mundhi': 'ప్లెయిన్ ముంధి',
+        'dal-mundhi': 'దాల్ ముంధి',
+        'popu-chakodi': 'పోపు చకోడి',
+        'plain-orange-chakodi': 'ప్లెయిన్ ఆరెంజ్ చకోడి',
+        'colour-batani': 'కలర్ బఠాణీ',
+        'green-batani': 'పచ్చి బఠాణీ',
+        chakalu: 'చెక్కలు',
+        kaja: 'కాజా',
+        sunnunda: 'సున్నుండ',
+        putharekulu: 'పూతరేకులు',
+        'popu-undalu': 'పోపు ఉండలు',
+        'heart-symbol-biscuits': 'హార్ట్ సింబల్ బిస్కెట్లు',
+        'moon-symbol-biscuits': 'మూన్ సింబల్ బిస్కెట్లు',
+        chandamama: 'చందమామ',
+        'lavu-posa': 'లావు పూస',
+        'sana-posa': 'సన్న పూస',
       },
       categories: {
         traditional: {

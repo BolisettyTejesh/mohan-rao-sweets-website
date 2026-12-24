@@ -13,7 +13,8 @@ import { BrandEmblem, GoldDivider } from './BrandEmblem';
 type FilterValue = 'all' | MenuCategoryId;
 
 function MenuCard({ item, categoryLabel }: { item: MenuItem; categoryLabel: string }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const displayName = t.sweets.itemNames[item.id] ?? item.name;
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-gold/20 bg-surface shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:border-gold/50 hover:shadow-[var(--shadow-card-hover)]">
@@ -22,7 +23,7 @@ function MenuCard({ item, categoryLabel }: { item: MenuItem; categoryLabel: stri
         {item.image && !item.isPlaceholder ? (
           <img
             src={item.image}
-            alt={item.name}
+            alt={displayName}
             width={640}
             height={480}
             loading="lazy"
@@ -48,18 +49,21 @@ function MenuCard({ item, categoryLabel }: { item: MenuItem; categoryLabel: stri
         )}
       </div>
 
-      {/* Card Body — exact product name, never translated or renamed */}
+      {/* Card Body — localized product name in English or Telugu */}
       <div className="flex flex-1 flex-col p-5">
         <span className="text-[10px] font-semibold tracking-[0.14em] text-gold-dark uppercase">
           {categoryLabel}
         </span>
 
         <h3
-          className="mt-1.5 font-serif text-lg leading-snug font-semibold text-burgundy"
-          style={{ fontFamily: 'var(--font-serif)' }}
-          lang="en"
+          className={`mt-1.5 font-semibold text-burgundy ${
+            language === 'te'
+              ? 'text-[1.05rem] leading-relaxed'
+              : 'font-serif text-lg leading-snug'
+          }`}
+          lang={language}
         >
-          {item.name}
+          {displayName}
         </h3>
 
         <div className="mt-auto pt-4">
@@ -82,7 +86,7 @@ function MenuCard({ item, categoryLabel }: { item: MenuItem; categoryLabel: stri
 }
 
 export function SweetGallery() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [activeFilter, setActiveFilter] = useState<FilterValue>('all');
 
   const handleFilterClick = (value: FilterValue) => {
@@ -103,9 +107,10 @@ export function SweetGallery() {
             {t.sweets.eyebrow}
           </p>
           <h2
-            className="mt-3 font-serif text-3xl leading-[1.16] font-semibold text-burgundy sm:text-4xl lg:text-[2.75rem]"
-            style={{ fontFamily: 'var(--font-serif)' }}
-            lang="en"
+            className={`mt-3 font-semibold text-burgundy sm:text-4xl lg:text-[2.75rem] ${
+              language === 'te' ? 'text-2xl leading-[1.3]' : 'font-serif text-3xl leading-[1.16]'
+            }`}
+            lang={language}
           >
             {t.sweets.heading}
           </h2>
