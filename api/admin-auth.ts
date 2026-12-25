@@ -6,8 +6,8 @@ import {
   isAdminConfigured,
   setAdminSessionCookie,
   verifyAdminPassword,
-} from '../server/lib/auth';
-import { readJsonBody, sendJson } from '../server/lib/http';
+} from '../server/lib/auth.js';
+import { readJsonBody, sendJson } from '../server/lib/http.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   if (req.method === 'GET') {

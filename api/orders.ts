@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { dbCreateOrder, dbGetCatalog, dbGetOrderForCustomer } from '../server/lib/db';
-import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http';
-import type { CreateOrderPayload, OrderItemRecord } from '../src/types/phase2';
-import { isPickupSlotValid } from '../src/utils/pickup';
-import { computeCartSummary, computeLineAmount, gramsToKg, MAX_GRAMS, MIN_GRAMS } from '../src/utils/quantity';
+import { dbCreateOrder, dbGetCatalog, dbGetOrderForCustomer } from '../server/lib/db.js';
+import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http.js';
+import type { CreateOrderPayload, OrderItemRecord } from '../src/types/phase2.js';
+import { isPickupSlotValid } from '../src/utils/pickup.js';
+import { computeCartSummary, computeLineAmount, gramsToKg, MAX_GRAMS, MIN_GRAMS } from '../src/utils/quantity.js';
 
 function cleanPhone(raw: string | undefined): string {
   return (raw || '').replace(/[^\d+]/g, '').trim();

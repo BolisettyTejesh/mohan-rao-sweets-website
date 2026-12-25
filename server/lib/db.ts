@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { neon } from '@neondatabase/serverless';
-import { MENU_ITEMS } from '../../src/data/menu';
+import { MENU_ITEMS } from '../../src/data/menu.js';
 import type {
   AdminStats,
   CatalogProduct,
@@ -13,7 +13,7 @@ import type {
   PaymentStatus,
   PickupSettings,
 } from '../../src/types/phase2';
-import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup';
+import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
 
 export class DbNotConfiguredError extends Error {
   constructor() {

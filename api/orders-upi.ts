@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { dbSubmitUpiReference } from '../server/lib/db';
-import { handleApiError, readJsonBody, sendJson } from '../server/lib/http';
+import { dbSubmitUpiReference } from '../server/lib/db.js';
+import { handleApiError, readJsonBody, sendJson } from '../server/lib/http.js';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   if (req.method !== 'POST') {

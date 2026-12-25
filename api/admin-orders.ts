@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isAdminAuthenticated } from '../server/lib/auth';
+import { isAdminAuthenticated } from '../server/lib/auth.js';
 import {
   dbAdminListOrders,
   dbAdminUpdateOrder,
   dbAdminUpdatePaymentSettings,
   dbAdminUpdatePickupSettings,
-} from '../server/lib/db';
-import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http';
+} from '../server/lib/db.js';
+import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http.js';
 import type { OrderStatus, PaymentSettings, PaymentStatus, PickupSettings } from '../src/types/phase2';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
