@@ -57,7 +57,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'panchadara-mithayi', name: 'Panchadara Mithayi', image: '/images/menu/panchadara-mithayi.jpg', isPlaceholder: false },
   { id: 'bellam-mithayi', name: 'Bellam Mithayi', image: '/images/menu/bellam-mithayi.jpg', isPlaceholder: false },
   { id: 'maramarala-undalu', name: 'Maramarala Undalu', image: '/images/menu/maramarala-undalu.jpg', isPlaceholder: false },
-  { id: 'khajura-pandu', name: 'Khajura Pandu', image: null, isPlaceholder: true },
+  { id: 'khajura-pandu', name: 'Khajura Pandu', image: '/images/menu/khajura-pandu.jpg', isPlaceholder: false },
   { id: 'potato-chips', name: 'Potato Chips', image: '/images/menu/potato-chips.jpg', isPlaceholder: false },
   { id: 'corn-chips', name: 'Corn Chips', image: '/images/menu/corn-chips.jpg', isPlaceholder: false },
   { id: 'aaku-pakodi', name: 'Aaku Pakodi', image: '/images/menu/aaku-pakodi.jpg', isPlaceholder: false },
