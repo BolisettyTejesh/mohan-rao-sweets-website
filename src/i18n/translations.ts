@@ -36,6 +36,73 @@ export interface TranslationSchema {
     enquireNow: string;
     whatsappCta: string;
   };
+  phase2: {
+    cartLabel: string;
+    myOrderNav: string;
+    outOfStock: string;
+    addToCart: string;
+    added: string;
+    customQty: string;
+    apply: string;
+    grams: string;
+    kilograms: string;
+    invalidQty: string;
+    pricePending: string;
+    testOrderBadge: string;
+    cartTitle: string;
+    cartEmptyTitle: string;
+    cartEmptyBody: string;
+    continueShopping: string;
+    clearCart: string;
+    remove: string;
+    subtotal: string;
+    discount: string;
+    gst: string;
+    finalTotal: string;
+    proceedToCheckout: string;
+    viewFullCart: string;
+    pickupOnlyBannerTitle: string;
+    pickupOnlyBannerBody: string;
+    collectionLocationTitle: string;
+    checkoutTitle: string;
+    step1: string;
+    step2: string;
+    step3: string;
+    step4: string;
+    step5: string;
+    fullName: string;
+    townVillage: string;
+    townVillageNote: string;
+    primaryMobile: string;
+    alternateMobile: string;
+    pickupDate: string;
+    pickupTime: string;
+    pickupSubjectNote: string;
+    noSlotsAvailable: string;
+    orderNotes: string;
+    pickupConfirmLabel: string;
+    placeTestOrder: string;
+    placeOrder: string;
+    submittingOrder: string;
+    orderConfirmedTitle: string;
+    orderIdLabel: string;
+    orderStatusLabel: string;
+    paymentStatusLabel: string;
+    whatsappBtn: string;
+    whatsappSendNote: string;
+    viewInvoice: string;
+    printInvoice: string;
+    backToStore: string;
+    trackOrderTitle: string;
+    trackOrderSubtitle: string;
+    trackOrderBtn: string;
+    upiSectionTitle: string;
+    upiDisabledNotice: string;
+    upiRefLabel: string;
+    upiSubmitBtn: string;
+    orderStatuses: Record<string, string>;
+    paymentStatuses: Record<string, string>;
+  };
   nav: {
     home: string;
     about: string;
@@ -215,6 +282,96 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       exploreAgain: 'Explore Sweets Again',
       enquireNow: 'Enquire / Order Now',
       whatsappCta: 'WhatsApp Enquiry',
+    },
+    phase2: {
+      cartLabel: 'Cart',
+      myOrderNav: 'Track Order',
+      outOfStock: 'Out of Stock',
+      addToCart: 'Add to Cart',
+      added: 'Added',
+      customQty: 'Custom',
+      apply: 'Set',
+      grams: 'g',
+      kilograms: 'kg',
+      invalidQty: 'Enter a valid weight (50 g – 50 kg)',
+      pricePending: 'Price Pending',
+      testOrderBadge: 'TEST ORDER – PRICE NOT CONFIGURED',
+      cartTitle: 'Your Sweet Cart',
+      cartEmptyTitle: 'Your cart is empty',
+      cartEmptyBody: 'Browse our 49 traditional sweets and snacks to add items for shop pickup.',
+      continueShopping: 'Continue Shopping',
+      clearCart: 'Clear Cart',
+      remove: 'Remove',
+      subtotal: 'Subtotal',
+      discount: 'Discount',
+      gst: 'GST',
+      finalTotal: 'Final Total',
+      proceedToCheckout: 'Proceed to Checkout',
+      viewFullCart: 'View Full Cart',
+      pickupOnlyBannerTitle: 'Shop Pickup Only – No Home Delivery',
+      pickupOnlyBannerBody:
+        'Your order is for shop pickup only. Home delivery is not available. Please visit Mohan Rao Sweets, Repalle, to collect your order.',
+      collectionLocationTitle: 'Order Collection Location',
+      checkoutTitle: 'Shop Pickup Checkout',
+      step1: '1. Review Cart',
+      step2: '2. Customer Details',
+      step3: '3. Pickup Date & Time',
+      step4: '4. Pickup Confirmation',
+      step5: '5. Submit Order',
+      fullName: 'Full Name *',
+      townVillage: 'Town / Village *',
+      townVillageNote: 'For customer record only (no home delivery).',
+      primaryMobile: 'Primary Mobile Number *',
+      alternateMobile: 'Alternate Mobile Number (Optional)',
+      pickupDate: 'Requested Pickup Date *',
+      pickupTime: 'Requested Pickup Time *',
+      pickupSubjectNote: 'Requested pickup time is subject to shop confirmation.',
+      noSlotsAvailable: 'No pickup slots available for this date. Please select another date.',
+      orderNotes: 'Additional Order Notes (Optional)',
+      pickupConfirmLabel:
+        'I understand this is a shop pickup order and I will collect my order from Mohan Rao Sweets.',
+      placeTestOrder: 'Place Test Order',
+      placeOrder: 'Place Pickup Order',
+      submittingOrder: 'Saving Order...',
+      orderConfirmedTitle: 'Order Saved – Awaiting Shop Confirmation',
+      orderIdLabel: 'Order ID',
+      orderStatusLabel: 'Order Status',
+      paymentStatusLabel: 'Payment Status',
+      whatsappBtn: 'Send Order on WhatsApp',
+      whatsappSendNote: 'Please press Send in WhatsApp to contact the shop.',
+      viewInvoice: 'View Invoice',
+      printInvoice: 'Print / Save PDF',
+      backToStore: 'Back to Shop',
+      trackOrderTitle: 'Check Your Order Status & Invoice',
+      trackOrderSubtitle:
+        'Enter your Order ID (e.g. MRS-2026-0001) and the primary mobile number used when ordering.',
+      trackOrderBtn: 'View Order',
+      upiSectionTitle: 'UPI Payment',
+      upiDisabledNotice:
+        'Payment collection is disabled while product prices are placeholders (₹XXXX / kg).',
+      upiRefLabel: 'UPI Transaction Reference / UTR',
+      upiSubmitBtn: 'Submit Reference for Verification',
+      orderStatuses: {
+        new_order: 'New Order',
+        awaiting_owner_confirmation: 'Awaiting Owner Confirmation',
+        confirmed: 'Confirmed',
+        awaiting_payment: 'Awaiting Payment',
+        paid: 'Paid',
+        preparing: 'Preparing',
+        ready_for_pickup: 'Ready for Pickup',
+        collected_completed: 'Collected / Completed',
+        cancelled: 'Cancelled',
+        refund_pending: 'Refund Pending',
+        refunded: 'Refunded',
+      },
+      paymentStatuses: {
+        not_payable_test_order: 'Not Payable (Test Order)',
+        unpaid: 'Unpaid',
+        verification_pending: 'Payment Verification Pending',
+        paid: 'Paid',
+        refund_pending: 'Refund Pending',
+        refunded: 'Refunded',
+      },
     },
     nav: {
       home: 'Home',
@@ -489,6 +646,96 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
       exploreAgain: 'మళ్ళీ మిఠాయిలు చూడండి',
       enquireNow: 'కాల్ / ఆర్డర్ విచారణ',
       whatsappCta: 'వాట్సాప్ విచారణ',
+    },
+    phase2: {
+      cartLabel: 'కార్ట్',
+      myOrderNav: 'ఆర్డర్ స్థితి',
+      outOfStock: 'ప్రస్తుతం అందుబాటులో లేదు',
+      addToCart: 'కార్ట్‌లో చేర్చండి',
+      added: 'చేర్చబడింది',
+      customQty: 'ఇతర పరిమాణం',
+      apply: 'సెట్ చేయండి',
+      grams: 'గ్రా.',
+      kilograms: 'కిలో',
+      invalidQty: 'సరైన పరిమాణం నమోదు చేయండి (50 గ్రా. – 50 కిలోలు)',
+      pricePending: 'ధర ఇంకా నిర్ణయించబడలేదు',
+      testOrderBadge: 'టెస్ట్ ఆర్డర్ – ధర ఇంకా నమోదు చేయబడలేదు',
+      cartTitle: 'మీ మిఠాయి కార్ట్',
+      cartEmptyTitle: 'మీ కార్ట్ ఖాళీగా ఉంది',
+      cartEmptyBody: 'షాప్ నుండి తీసుకెళ్ళడానికి మా 49 రకాల మిఠాయిలు & స్నాక్స్ నుండి ఎంచుకోండి.',
+      continueShopping: 'షాపింగ్ కొనసాగించండి',
+      clearCart: 'కార్ట్ ఖాళీ చేయండి',
+      remove: 'తొలగించండి',
+      subtotal: 'ఉప మొత్తం',
+      discount: 'తగ్గింపు',
+      gst: 'జీఎస్‌టీ',
+      finalTotal: 'తుది మొత్తం',
+      proceedToCheckout: 'చెక్అవుట్‌కు వెళ్ళండి',
+      viewFullCart: 'పూర్తి కార్ట్ చూడండి',
+      pickupOnlyBannerTitle: 'షాప్ పికప్ మాత్రమే – హోమ్ డెలివరీ లేదు',
+      pickupOnlyBannerBody:
+        'మీ ఆర్డర్ షాప్ నుండి నేరుగా తీసుకెళ్ళడానికి మాత్రమే. హోమ్ డెలివరీ సౌకర్యం లేదు. దయచేసి రేపల్లెలోని Mohan Rao Sweets వద్ద మీ ఆర్డర్‌ను తీసుకోండి.',
+      collectionLocationTitle: 'ఆర్డర్ తీసుకోవలసిన ప్రదేశం',
+      checkoutTitle: 'షాప్ పికప్ చెక్అవుట్',
+      step1: '1. కార్ట్ పరిశీలన',
+      step2: '2. కస్టమర్ వివరాలు',
+      step3: '3. పికప్ తేదీ & సమయం',
+      step4: '4. పికప్ నిబంధన నిర్ధారణ',
+      step5: '5. ఆర్డర్ నమోదు',
+      fullName: 'పూర్తి పేరు *',
+      townVillage: 'ఊరు / గ్రామం *',
+      townVillageNote: 'కస్టమర్ వివరాల కోసం మాత్రమే (హోమ్ డెలివరీ లేదు).',
+      primaryMobile: 'ప్రధాన మొబైల్ నంబర్ *',
+      alternateMobile: 'ప్రత్యామ్నాయ మొబైల్ నంబర్ (ఐచ్ఛికం)',
+      pickupDate: 'పికప్ తేదీ *',
+      pickupTime: 'పికప్ సమయం *',
+      pickupSubjectNote: 'మీరు ఎంచుకున్న పికప్ సమయం షాప్ నిర్ధారణకు లోబడి ఉంటుంది.',
+      noSlotsAvailable: 'ఈ తేదీకి సమయాలు అందుబాటులో లేవు. దయచేసి మరొక తేదీని ఎంచుకోండి.',
+      orderNotes: 'అదనపు సూచనలు (ఐచ్ఛికం)',
+      pickupConfirmLabel:
+        'ఇది షాప్ పికప్ ఆర్డర్ అని నేను అర్థం చేసుకున్నాను మరియు Mohan Rao Sweets నుండి నా ఆర్డర్‌ను నేరుగా తీసుకుంటాను.',
+      placeTestOrder: 'టెస్ట్ ఆర్డర్ నమోదు చేయండి',
+      placeOrder: 'పికప్ ఆర్డర్ నమోదు చేయండి',
+      submittingOrder: 'ఆర్డర్ సేవ్ అవుతోంది...',
+      orderConfirmedTitle: 'ఆర్డర్ నమోదైంది – షాప్ నిర్ధారణ కోసం వేచి ఉంది',
+      orderIdLabel: 'ఆర్డర్ ఐడీ',
+      orderStatusLabel: 'ఆర్డర్ స్థితి',
+      paymentStatusLabel: 'చెల్లింపు స్థితి',
+      whatsappBtn: 'వాట్సాప్‌లో ఆర్డర్ పంపండి',
+      whatsappSendNote: 'షాప్‌ను సంప్రదించడానికి దయచేసి వాట్సాప్‌లో Send నొక్కండి.',
+      viewInvoice: 'ఇన్‌వాయిస్ చూడండి',
+      printInvoice: 'ప్రింట్ / PDF సేవ్ చేయండి',
+      backToStore: 'షాప్‌కు తిరిగి వెళ్ళండి',
+      trackOrderTitle: 'మీ ఆర్డర్ స్థితి & ఇన్‌వాయిస్ చూడండి',
+      trackOrderSubtitle:
+        'మీ ఆర్డర్ ఐడీ (ఉదా. MRS-2026-0001) మరియు ప్రధాన మొబైల్ నంబర్‌ను నమోదు చేయండి.',
+      trackOrderBtn: 'ఆర్డర్ చూడండి',
+      upiSectionTitle: 'UPI చెల్లింపు',
+      upiDisabledNotice:
+        'ధరలు ఇంకా తాత్కాలికంగా (₹XXXX / kg) ఉన్నందున ఆన్‌లైన్ చెల్లింపులు నిలిపివేయబడ్డాయి.',
+      upiRefLabel: 'UPI ట్రాన్సాక్షన్ రిఫరెన్స్ / UTR',
+      upiSubmitBtn: 'ధృవీకరణ కోసం పంపండి',
+      orderStatuses: {
+        new_order: 'కొత్త ఆర్డర్',
+        awaiting_owner_confirmation: 'షాప్ యజమాని నిర్ధారణ కోసం వేచి ఉంది',
+        confirmed: 'నిర్ధారించబడింది',
+        awaiting_payment: 'చెల్లింపు కోసం వేచి ఉంది',
+        paid: 'చెల్లించబడింది',
+        preparing: 'తయారవుతోంది',
+        ready_for_pickup: 'తీసుకెళ్ళడానికి సిద్ధం',
+        collected_completed: 'తీసుకెళ్ళబడింది / పూర్తయింది',
+        cancelled: 'రద్దు చేయబడింది',
+        refund_pending: 'రీఫండ్ పెండింగ్‌లో ఉంది',
+        refunded: 'రీఫండ్ చేయబడింది',
+      },
+      paymentStatuses: {
+        not_payable_test_order: 'చెల్లింపు అవసరం లేదు (టెస్ట్ ఆర్డర్)',
+        unpaid: 'చెల్లించబడలేదు',
+        verification_pending: 'చెల్లింపు పరిశీలనలో ఉంది',
+        paid: 'చెల్లించబడింది',
+        refund_pending: 'రీఫండ్ పెండింగ్‌లో ఉంది',
+        refunded: 'రీఫండ్ చేయబడింది',
+      },
     },
     nav: {
       home: 'హోమ్',

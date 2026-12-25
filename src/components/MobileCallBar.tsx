@@ -11,7 +11,7 @@ export function MobileCallBar() {
 
   return (
     <div
-      className="fixed right-0 bottom-0 left-0 z-50 border-t border-gold/30 bg-cream/95 px-3 py-2.5 shadow-[0_-10px_30px_-16px_rgba(52,40,32,0.35)] backdrop-blur-md md:hidden"
+      className="fixed right-0 bottom-0 left-0 z-50 border-t border-gold/30 bg-cream/95 px-3 py-2.5 shadow-[0_-10px_30px_-16px_rgba(52,40,32,0.35)] backdrop-blur-md print:hidden md:hidden"
       role="region"
       aria-label={t.accessibility.quickActions}
     >

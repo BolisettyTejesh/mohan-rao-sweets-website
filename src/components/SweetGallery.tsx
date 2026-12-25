@@ -1,18 +1,52 @@
-import { ImageOff, Info, MessageCircle, Phone } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ImageOff, Info, Phone, ShoppingBag } from 'lucide-react';
 import { BUSINESS } from '../config/business';
-import { MENU_ITEMS, type MenuItem } from '../data/menu';
+import { useStore } from '../context/StoreContext';
 import { useReveal } from '../hooks/useReveal';
 import { useLanguage } from '../i18n/LanguageContext';
+import type { CatalogProduct, WeightUnit } from '../types/phase2';
+import { formatPricePerKg, formatWeight, parseToGrams } from '../utils/quantity';
 import { GoldDivider } from './BrandEmblem';
 
-function MenuCard({ item, index }: { item: MenuItem; index: number }) {
+const PRESET_WEIGHTS = [
+  { labelEn: '250 g', labelTe: '250 గ్రా.', grams: 250 },
+  { labelEn: '500 g', labelTe: '500 గ్రా.', grams: 500 },
+  { labelEn: '1 kg', labelTe: '1 కిలో', grams: 1000 },
+] as const;
+
+function MenuCard({ product, index }: { product: CatalogProduct; index: number }) {
   const { t, language } = useLanguage();
+  const { addToCart } = useStore();
   const { ref, visible } = useReveal<HTMLElement>(0.05);
-  const displayName = t.sweets.itemNames[item.id] ?? item.name;
-  const delayMs = (index % 8) * 55;
-  const whatsappHref = `https://wa.me/919866146972?text=${encodeURIComponent(
-    `Hello ${BUSINESS.name}, I would like to enquire about ${item.name}.`
-  )}`;
+
+  const [selectedGrams, setSelectedGrams] = useState<number>(500);
+  const [customMode, setCustomMode] = useState(false);
+  const [customValue, setCustomValue] = useState('750');
+  const [customUnit, setCustomUnit] = useState<WeightUnit>('g');
+  const [qtyError, setQtyError] = useState<string | null>(null);
+  const [justAdded, setJustAdded] = useState(false);
+
+  const displayName = t.sweets.itemNames[product.id] ?? product.name;
+  const delayMs = (index % 8) * 50;
+  const priceLabel = formatPricePerKg(product);
+
+  const handleAdd = () => {
+    if (!product.isAvailable) return;
+    let grams = selectedGrams;
+    if (customMode) {
+      const parsed = parseToGrams(customValue, customUnit);
+      if (parsed === null) {
+        setQtyError(t.phase2.invalidQty);
+        return;
+      }
+      grams = parsed;
+      setSelectedGrams(parsed);
+    }
+    setQtyError(null);
+    addToCart(product.id, grams);
+    setJustAdded(true);
+    window.setTimeout(() => setJustAdded(false), 1400);
+  };
 
   return (
     <article
@@ -22,17 +56,19 @@ function MenuCard({ item, index }: { item: MenuItem; index: number }) {
         visible ? 'is-visible' : ''
       }`}
     >
-      {/* Consistent 4:3 Image / Neutral Placeholder */}
+      {/* 4:3 Product Image / Placeholder */}
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-cream-light">
-        {item.image && !item.isPlaceholder ? (
+        {product.image && !product.isPlaceholder ? (
           <img
-            src={item.image}
+            src={product.image}
             alt={displayName}
             width={640}
             height={480}
             loading="lazy"
             decoding="async"
-            className="h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105"
+            className={`h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 ${
+              !product.isAvailable ? 'opacity-65 grayscale-[35%]' : ''
+            }`}
           />
         ) : (
           <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-cream-light via-cream to-cream-deep px-4 text-center">
@@ -46,14 +82,17 @@ function MenuCard({ item, index }: { item: MenuItem; index: number }) {
             <p className="relative mt-2.5 text-xs font-semibold tracking-wide text-burgundy">
               {t.sweets.photoPendingTitle}
             </p>
-            <p className="relative mt-0.5 text-[11px] text-cocoa-muted">
-              {t.sweets.photoPendingSubtitle}
-            </p>
           </div>
+        )}
+
+        {!product.isAvailable && (
+          <span className="absolute top-3 left-3 rounded-full bg-cocoa/85 px-3 py-1 text-[11px] font-semibold text-cream backdrop-blur-xs">
+            {t.phase2.outOfStock}
+          </span>
         )}
       </div>
 
-      {/* Card Body — NO category label; unified gallery presentation */}
+      {/* Card Body */}
       <div className="flex flex-1 flex-col p-5">
         <h3
           className={`font-semibold text-burgundy transition-colors duration-200 group-hover:text-burgundy-dark ${
@@ -66,32 +105,111 @@ function MenuCard({ item, index }: { item: MenuItem; index: number }) {
           {displayName}
         </h3>
 
-        <div className="mt-auto pt-4">
-          <div className="flex items-center justify-between gap-2 border-t border-gold/20 pt-3.5">
-            <span className="text-xs font-medium text-cocoa-muted">
-              {t.sweets.callForPrice}
-            </span>
+        <p className="mt-1 text-sm font-semibold text-gold-dark">{priceLabel}</p>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`WhatsApp enquiry for ${item.name}`}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gold/35 bg-cream-light text-burgundy transition-colors hover:border-burgundy/40 hover:bg-cream"
-              >
-                <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
-
-              <a
-                href={BUSINESS.primaryPhone.telHref}
-                className="inline-flex items-center gap-1.5 rounded-full bg-burgundy px-3.5 py-2 text-xs font-medium text-surface shadow-xs transition-all duration-200 hover:bg-burgundy-dark"
-              >
-                <Phone className="h-3.5 w-3.5 text-gold-soft" aria-hidden="true" />
-                <span>{t.sweets.enquireNow}</span>
-              </a>
-            </div>
+        {/* Weight Selector */}
+        <div className="mt-3.5 space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {PRESET_WEIGHTS.map((preset) => {
+              const active = !customMode && selectedGrams === preset.grams;
+              return (
+                <button
+                  key={preset.grams}
+                  type="button"
+                  disabled={!product.isAvailable}
+                  onClick={() => {
+                    setCustomMode(false);
+                    setSelectedGrams(preset.grams);
+                    setQtyError(null);
+                  }}
+                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    active
+                      ? 'border-burgundy bg-burgundy text-surface'
+                      : 'border-gold/35 bg-cream-light text-cocoa hover:border-burgundy/40'
+                  }`}
+                >
+                  {language === 'te' ? preset.labelTe : preset.labelEn}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              disabled={!product.isAvailable}
+              onClick={() => {
+                setCustomMode((prev) => !prev);
+                setQtyError(null);
+              }}
+              className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                customMode
+                  ? 'border-burgundy bg-burgundy text-surface'
+                  : 'border-gold/35 bg-cream-light text-cocoa hover:border-burgundy/40'
+              }`}
+            >
+              {t.phase2.customQty}
+            </button>
           </div>
+
+          {customMode && (
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <input
+                type="number"
+                min={customUnit === 'kg' ? 0.05 : 50}
+                max={customUnit === 'kg' ? 50 : 50000}
+                step={customUnit === 'kg' ? 0.25 : 50}
+                value={customValue}
+                onChange={(e) => {
+                  setCustomValue(e.target.value);
+                  setQtyError(null);
+                }}
+                aria-label={t.phase2.customQty}
+                className="w-20 rounded-lg border border-gold/40 bg-cream-light px-2.5 py-1 text-xs text-cocoa focus:border-burgundy focus:outline-none"
+              />
+              <select
+                value={customUnit}
+                onChange={(e) => {
+                  const next = e.target.value as WeightUnit;
+                  setCustomUnit(next);
+                  setCustomValue(next === 'kg' ? '1.5' : '350');
+                  setQtyError(null);
+                }}
+                aria-label="Weight unit"
+                className="rounded-lg border border-gold/40 bg-cream-light px-2 py-1 text-xs text-cocoa focus:border-burgundy focus:outline-none"
+              >
+                <option value="g">{t.phase2.grams}</option>
+                <option value="kg">{t.phase2.kilograms}</option>
+              </select>
+            </div>
+          )}
+
+          {qtyError && <p className="text-[11px] font-medium text-burgundy">{qtyError}</p>}
+        </div>
+
+        {/* Add to Cart Button */}
+        <div className="mt-auto pt-4">
+          <button
+            type="button"
+            disabled={!product.isAvailable}
+            onClick={handleAdd}
+            className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:bg-cocoa-light/30 disabled:text-cocoa-muted ${
+              justAdded
+                ? 'bg-gold-dark text-surface'
+                : 'bg-burgundy text-surface shadow-xs hover:bg-burgundy-dark'
+            }`}
+          >
+            {justAdded ? (
+              <>
+                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {t.phase2.added} ({formatWeight(selectedGrams, language)})
+                </span>
+              </>
+            ) : (
+              <>
+                <ShoppingBag className="h-3.5 w-3.5 text-gold-soft" aria-hidden="true" />
+                <span>{product.isAvailable ? t.phase2.addToCart : t.phase2.outOfStock}</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </article>
@@ -100,6 +218,7 @@ function MenuCard({ item, index }: { item: MenuItem; index: number }) {
 
 export function SweetGallery() {
   const { t, language } = useLanguage();
+  const { products } = useStore();
 
   return (
     <section id="our-sweets" className="bg-cream py-20 sm:py-24 lg:py-28">
@@ -131,8 +250,8 @@ export function SweetGallery() {
 
         {/* ONE Continuous Unified Product Gallery — All 49 Products, Zero Categories */}
         <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {MENU_ITEMS.map((item, index) => (
-            <MenuCard key={item.id} item={item} index={index} />
+          {products.map((product, index) => (
+            <MenuCard key={product.id} product={product} index={index} />
           ))}
         </div>
 

@@ -1,10 +1,12 @@
 import { Clock, ExternalLink, MapPin, Phone } from 'lucide-react';
 import { BUSINESS } from '../config/business';
+import { useStore } from '../context/StoreContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { BrandEmblem } from './BrandEmblem';
 
 export function Footer() {
   const { t } = useLanguage();
+  const { navigate } = useStore();
 
   const navLinks = [
     { label: t.nav.home, href: '#home' },
@@ -15,7 +17,7 @@ export function Footer() {
   ];
 
   return (
-    <footer className="bg-burgundy pb-24 text-cream md:pb-0">
+    <footer className="bg-burgundy pb-24 text-cream print:hidden md:pb-0">
       <div className="h-px w-full bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
 
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-10 lg:py-20">
@@ -129,7 +131,22 @@ export function Footer() {
         {/* Bottom Legal Row */}
         <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-gold-soft/20 pt-7 text-center text-xs text-cream/70 sm:flex-row sm:text-left">
           <p>{t.footer.copyright}</p>
-          <p>{t.footer.previewNote}</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('/order')}
+              className="cursor-pointer underline decoration-gold-soft/50 underline-offset-4 hover:text-gold-soft"
+            >
+              {t.phase2.myOrderNav}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/admin')}
+              className="cursor-pointer underline decoration-gold-soft/50 underline-offset-4 hover:text-gold-soft"
+            >
+              Admin
+            </button>
+          </div>
         </div>
       </div>
     </footer>
