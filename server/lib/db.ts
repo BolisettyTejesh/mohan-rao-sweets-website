@@ -15,23 +15,33 @@ import type {
 } from '../../src/types/phase2';
 import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
 
+import {
+  DEFAULT_PAYMENT_SETTINGS,
+  mapPgOrder,
+  mapPgOrderItem,
+  mapPgProduct,
+} from './mappers.js';
+import {
+  getSupabaseRestConfig,
+  sbAdminListAllOrders,
+  sbAdminUpdateOrder,
+  sbAdminUpdatePaymentSettings,
+  sbAdminUpdatePickupSettings,
+  sbCreateOrder,
+  sbGetCatalog,
+  sbGetOrderForCustomer,
+  sbSubmitUpiReference,
+  sbUpdateProduct,
+} from './supabaseRest.js';
+
 export class DbNotConfiguredError extends Error {
   constructor() {
     super(
-      'Database not configured. Add DATABASE_URL (Neon Postgres) in Vercel environment variables.'
+      'Database not configured. Add SUPABASE_SERVICE_ROLE_KEY (with SUPABASE_URL) or DATABASE_URL in Vercel environment variables.'
     );
     this.name = 'DbNotConfiguredError';
   }
 }
-
-const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
-  upiId: '',
-  upiQrUrl: '',
-  paymentInstructions: '',
-  discountPercent: 0,
-  gstPercent: 0,
-  gatewayProvider: 'none',
-};
 
 function getDatabaseUrl(): string | null {
   return (
@@ -239,47 +249,6 @@ function getSql() {
   return neon(url);
 }
 
-function mapPgProduct(row: Record<string, unknown>): CatalogProduct {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    image: row.image ? String(row.image) : null,
-    isPlaceholder: Boolean(row.is_placeholder),
-    pricePerKg: row.price_per_kg !== null && row.price_per_kg !== undefined ? Number(row.price_per_kg) : null,
-    isPriceConfigured: Boolean(row.is_price_configured),
-    isAvailable: Boolean(row.is_available),
-    sortOrder: Number(row.sort_order ?? 0),
-    updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : undefined,
-  };
-}
-
-function mapPgOrder(row: Record<string, unknown>, items: OrderItemRecord[]): OrderRecord {
-  return {
-    orderId: String(row.order_id),
-    invoiceNumber: String(row.invoice_number),
-    customerAccessToken: String(row.customer_access_token),
-    customerName: String(row.customer_name),
-    townVillage: String(row.town_village),
-    primaryPhone: String(row.primary_phone),
-    alternatePhone: row.alternate_phone ? String(row.alternate_phone) : null,
-    requestedPickupDate: String(row.requested_pickup_date),
-    requestedPickupTime: String(row.requested_pickup_time),
-    orderNotes: row.order_notes ? String(row.order_notes) : null,
-    pickupConfirmedByCustomer: Boolean(row.pickup_confirmed_by_customer),
-    priceStatus: String(row.price_status) as OrderRecord['priceStatus'],
-    orderStatus: String(row.order_status) as OrderStatus,
-    paymentStatus: String(row.payment_status) as PaymentStatus,
-    subtotal: row.subtotal !== null && row.subtotal !== undefined ? Number(row.subtotal) : null,
-    discountAmount: row.discount_amount !== null && row.discount_amount !== undefined ? Number(row.discount_amount) : null,
-    gstAmount: row.gst_amount !== null && row.gst_amount !== undefined ? Number(row.gst_amount) : null,
-    finalTotal: row.final_total !== null && row.final_total !== undefined ? Number(row.final_total) : null,
-    upiReference: row.upi_reference ? String(row.upi_reference) : null,
-    createdAt: new Date(String(row.created_at)).toISOString(),
-    updatedAt: new Date(String(row.updated_at)).toISOString(),
-    items,
-  };
-}
-
 // ---------- Public Repository API ----------
 
 export async function dbGetCatalog(): Promise<{
@@ -288,6 +257,9 @@ export async function dbGetCatalog(): Promise<{
   paymentSettings: PaymentSettings;
   storageMode: 'postgres' | 'local-json';
 }> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbGetCatalog(sb);
+
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
@@ -340,6 +312,9 @@ export async function dbUpdateProduct(input: {
   isPriceConfigured?: boolean;
   isAvailable?: boolean;
 }): Promise<CatalogProduct | null> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbUpdateProduct(sb, input);
+
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
@@ -417,6 +392,9 @@ export async function dbCreateOrder(params: {
   finalTotal: number | null;
   items: OrderItemRecord[];
 }): Promise<OrderRecord> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbCreateOrder(sb, params);
+
   const accessToken = crypto.randomBytes(16).toString('hex');
   const year = new Date().getFullYear();
 
@@ -534,6 +512,9 @@ export async function dbGetOrderForCustomer(params: {
   token?: string;
   phone?: string;
 }): Promise<OrderRecord | null> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbGetOrderForCustomer(sb, params);
+
   const cleanId = params.orderId.trim().toUpperCase();
   const cleanPhone = params.phone?.replace(/\D/g, '').slice(-10);
 
@@ -568,6 +549,9 @@ export async function dbSubmitUpiReference(params: {
   token: string;
   upiReference: string;
 }): Promise<{ ok: boolean; error?: string; order?: OrderRecord }> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbSubmitUpiReference(sb, params);
+
   const order = await dbGetOrderForCustomer({ orderId: params.orderId, token: params.token });
   if (!order) return { ok: false, error: 'Order not found or unauthorized.' };
   if (order.priceStatus !== 'PRICED' || order.finalTotal === null) {
@@ -607,20 +591,25 @@ export async function dbAdminListOrders(filters?: {
 }): Promise<{ orders: OrderRecord[]; stats: AdminStats }> {
   let allOrders: OrderRecord[];
 
-  const sql = getSql();
-  if (!sql) {
-    allOrders = readLocalStore().orders;
+  const sb = getSupabaseRestConfig();
+  if (sb) {
+    allOrders = await sbAdminListAllOrders(sb);
   } else {
-    await ensurePgSchemaAndSeed(sql);
-    const orderRows = (await sql`SELECT * FROM orders ORDER BY created_at DESC LIMIT 250`) as Record<string, unknown>[];
-    const itemRows = (await sql`SELECT * FROM order_items ORDER BY id ASC`) as Record<string, unknown>[];
-    const byOrder = new Map<string, OrderItemRecord[]>();
-    for (const r of itemRows) {
-      const oid = String(r.order_id);
-      if (!byOrder.has(oid)) byOrder.set(oid, []);
-      byOrder.get(oid)!.push(mapPgOrderItem(r));
+    const sql = getSql();
+    if (!sql) {
+      allOrders = readLocalStore().orders;
+    } else {
+      await ensurePgSchemaAndSeed(sql);
+      const orderRows = (await sql`SELECT * FROM orders ORDER BY created_at DESC LIMIT 250`) as Record<string, unknown>[];
+      const itemRows = (await sql`SELECT * FROM order_items ORDER BY id ASC`) as Record<string, unknown>[];
+      const byOrder = new Map<string, OrderItemRecord[]>();
+      for (const r of itemRows) {
+        const oid = String(r.order_id);
+        if (!byOrder.has(oid)) byOrder.set(oid, []);
+        byOrder.get(oid)!.push(mapPgOrderItem(r));
+      }
+      allOrders = orderRows.map((r) => mapPgOrder(r, byOrder.get(String(r.order_id)) || []));
     }
-    allOrders = orderRows.map((r) => mapPgOrder(r, byOrder.get(String(r.order_id)) || []));
   }
 
   const stats: AdminStats = {
@@ -657,6 +646,9 @@ export async function dbAdminUpdateOrder(params: {
   orderStatus?: OrderStatus;
   paymentStatus?: PaymentStatus;
 }): Promise<OrderRecord | null> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbAdminUpdateOrder(sb, params);
+
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
@@ -689,6 +681,9 @@ export async function dbAdminUpdateOrder(params: {
 }
 
 export async function dbAdminUpdatePickupSettings(settings: PickupSettings): Promise<PickupSettings> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbAdminUpdatePickupSettings(sb, settings);
+
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
@@ -713,6 +708,9 @@ export async function dbAdminUpdatePickupSettings(settings: PickupSettings): Pro
 }
 
 export async function dbAdminUpdatePaymentSettings(settings: PaymentSettings): Promise<PaymentSettings> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbAdminUpdatePaymentSettings(sb, settings);
+
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
