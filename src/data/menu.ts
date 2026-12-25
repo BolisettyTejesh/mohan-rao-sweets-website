@@ -68,8 +68,8 @@ export const MENU_ITEMS: MenuItem[] = [
   { id: 'chilakalu', name: 'Chilakalu', image: null, isPlaceholder: true },
   { id: 'pedda-chilakalu', name: 'Pedda Chilakalu', image: null, isPlaceholder: true },
   { id: 'veyinchina-pachipappu', name: 'Veyinchina Pachipappu', image: null, isPlaceholder: true },
-  { id: 'tea-biscuits', name: 'Tea Biscuits', image: null, isPlaceholder: true },
   { id: 'osmania-biscuits', name: 'Osmania Biscuits', image: '/images/menu/osmania-biscuits.jpg', isPlaceholder: false },
-  { id: 'white-cake-bread', name: 'White Cake Bread', image: '/images/menu/white-cake-bread.jpg', isPlaceholder: false },
+  { id: 'white-cake', name: 'White Cake', image: null, isPlaceholder: true },
+  { id: 'plain-bread', name: 'Plain Bread', image: '/images/menu/plain-bread.jpg', isPlaceholder: false },
   { id: 'yellow-cake-with-cherries', name: 'Yellow Cake with Cherries', image: '/images/menu/yellow-cake-with-cherries.jpg', isPlaceholder: false },
 ];

@@ -324,9 +324,9 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         chilakalu: 'Chilakalu',
         'pedda-chilakalu': 'Pedda Chilakalu',
         'veyinchina-pachipappu': 'Veyinchina Pachipappu',
-        'tea-biscuits': 'Tea Biscuits',
         'osmania-biscuits': 'Osmania Biscuits',
-        'white-cake-bread': 'White Cake Bread',
+        'white-cake': 'White Cake',
+        'plain-bread': 'Plain Bread',
         'yellow-cake-with-cherries': 'Yellow Cake with Cherries',
       },
       categories: {
@@ -597,9 +597,9 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         chilakalu: 'చిలకలు',
         'pedda-chilakalu': 'పెద్ద చిలకలు',
         'veyinchina-pachipappu': 'వేయించిన పచ్చిపప్పు',
-        'tea-biscuits': 'టీ బిస్కెట్లు',
         'osmania-biscuits': 'ఉస్మానియా బిస్కెట్లు',
-        'white-cake-bread': 'వైట్ కేక్ బ్రెడ్',
+        'white-cake': 'వైట్ కేక్',
+        'plain-bread': 'ప్లెయిన్ బ్రెడ్',
         'yellow-cake-with-cherries': 'ఎల్లో కేక్ విత్ చెర్రీస్',
       },
       categories: {
