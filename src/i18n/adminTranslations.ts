@@ -67,6 +67,12 @@ export interface AdminTranslations {
     saveProduct: string;
     saveAndAddAnother: string;
     updateProduct: string;
+    currentPrice: string;
+    editPrice: string;
+    saveChanges: string;
+    lastUpdated: string;
+    pricesUpdatedSuccess: string;
+    noPriceSet: string;
     cancel: string;
     edit: string;
     delete: string;
@@ -123,6 +129,15 @@ export interface AdminTranslations {
     gstPercent: string;
     save: string;
     saved: string;
+    changePasswordTitle: string;
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+    minLengthHint: string;
+    showPasswords: string;
+    hidePasswords: string;
+    changePasswordBtn: string;
+    passwordChangedSuccess: string;
   };
   orderStatuses: Record<OrderStatus, string>;
   paymentStatuses: Record<PaymentStatus, string>;
@@ -194,7 +209,13 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       previewTitle: 'How customers will see this product:',
       saveProduct: 'Save Product',
       saveAndAddAnother: 'Save & Add Another',
-      updateProduct: 'Update Product',
+      updateProduct: 'Save Changes',
+      currentPrice: 'Current Price',
+      editPrice: 'Edit Price',
+      saveChanges: 'Save Changes',
+      lastUpdated: 'Last Updated',
+      pricesUpdatedSuccess: 'Prices updated successfully!',
+      noPriceSet: 'Not set yet (₹XXXX / kg)',
       cancel: 'Cancel',
       edit: 'Edit',
       delete: 'Delete',
@@ -252,6 +273,15 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       gstPercent: 'GST (%)',
       save: 'Save Settings',
       saved: 'Settings saved.',
+      changePasswordTitle: 'Change Admin Password',
+      currentPassword: 'Current Password',
+      newPassword: 'New Password',
+      confirmPassword: 'Confirm New Password',
+      minLengthHint: 'Minimum 12 characters required.',
+      showPasswords: 'Show Passwords',
+      hidePasswords: 'Hide Passwords',
+      changePasswordBtn: 'Change Password',
+      passwordChangedSuccess: 'Password changed successfully. Please sign in with your new password.',
     },
     orderStatuses: {
       new_order: 'New Order',
@@ -341,6 +371,12 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       saveProduct: 'వస్తువును సేవ్ చేయండి',
       saveAndAddAnother: 'సేవ్ చేసి మరొకటి జోడించండి',
       updateProduct: 'మార్పులు సేవ్ చేయండి',
+      currentPrice: 'ప్రస్తుత ధర',
+      editPrice: 'ధర మార్చండి',
+      saveChanges: 'మార్పులు సేవ్ చేయండి',
+      lastUpdated: 'చివరిగా అప్‌డేట్ చేసిన తేదీ',
+      pricesUpdatedSuccess: 'ధరలు విజయవంతంగా నవీకరించబడ్డాయి!',
+      noPriceSet: 'ధర ఇంకా పెట్టలేదు (₹XXXX / కిలో)',
       cancel: 'రద్దు చేయండి',
       edit: 'మార్చండి',
       delete: 'తొలగించండి',
@@ -398,6 +434,15 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       gstPercent: 'GST (%)',
       save: 'సెట్టింగ్స్ సేవ్ చేయండి',
       saved: 'సెట్టింగ్స్ సేవ్ చేయబడ్డాయి.',
+      changePasswordTitle: 'అడ్మిన్ పాస్‌వర్డ్ మార్చండి',
+      currentPassword: 'ప్రస్తుత పాస్‌వర్డ్',
+      newPassword: 'కొత్త పాస్‌వర్డ్',
+      confirmPassword: 'కొత్త పాస్‌వర్డ్ నిర్ధారించండి',
+      minLengthHint: 'కనీసం 12 అక్షరాలు ఉండాలి.',
+      showPasswords: 'పాస్‌వర్డ్ చూపించు',
+      hidePasswords: 'పాస్‌వర్డ్ దాచు',
+      changePasswordBtn: 'పాస్‌వర్డ్ మార్చండి',
+      passwordChangedSuccess: 'పాస్‌వర్డ్ విజయవంతంగా మార్చబడింది. దయచేసి కొత్త పాస్‌వర్డ్‌తో మళ్లీ లాగిన్ అవ్వండి.',
     },
     orderStatuses: {
       new_order: 'కొత్త ఆర్డర్',

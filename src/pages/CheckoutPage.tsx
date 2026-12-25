@@ -1,9 +1,9 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Calendar, CheckCircle2, Clock, MapPin, ShieldAlert } from 'lucide-react';
 import { BUSINESS } from '../config/business';
 import { useStore } from '../context/StoreContext';
 import { useLanguage } from '../i18n/LanguageContext';
-import type { OrderRecord } from '../types/phase2';
+import type { CatalogProduct, OrderRecord } from '../types/phase2';
 import { formatTime12h, getAvailablePickupSlots, getNowIST } from '../utils/pickup';
 import { computeLineAmount, formatInr, formatPricePerKg, formatWeight } from '../utils/quantity';
 
@@ -20,6 +20,7 @@ export function CheckoutPage() {
     enrichedCart,
     cartSummary,
     pickupSettings,
+    refreshCatalog,
     clearCart,
     navigate,
   } = useStore();
@@ -38,6 +39,20 @@ export function CheckoutPage() {
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [priceChangedNotice, setPriceChangedNotice] = useState<string | null>(null);
+
+  const initialLineSnapshotRef = useRef<Map<string, number | null> | null>(null);
+  if (initialLineSnapshotRef.current === null && enrichedCart.length > 0) {
+    const snap = new Map<string, number | null>();
+    for (const c of enrichedCart) {
+      snap.set(`${c.product.id}:${c.quantityGrams}`, computeLineAmount(c.quantityGrams, c.product));
+    }
+    initialLineSnapshotRef.current = snap;
+  }
+
+  useEffect(() => {
+    void refreshCatalog();
+  }, [refreshCatalog]);
 
   const availableSlots = useMemo(
     () => getAvailablePickupSlots(pickupDate, pickupSettings),
@@ -67,7 +82,37 @@ export function CheckoutPage() {
     }
 
     setSubmitting(true);
+    setPriceChangedNotice(null);
     try {
+      // Revalidate live prices from server before placing order
+      const catRes = await fetch('/api/catalog', { cache: 'no-store' });
+      if (catRes.ok) {
+        const catData = (await catRes.json()) as { products: CatalogProduct[] };
+        const byId = new Map(catData.products.map((p) => [p.id, p]));
+        const snap = initialLineSnapshotRef.current;
+        let changed = false;
+        if (snap) {
+          for (const c of enrichedCart) {
+            const latest = byId.get(c.product.id);
+            const prevAmt = snap.get(`${c.product.id}:${c.quantityGrams}`) ?? null;
+            const nextAmt = latest ? computeLineAmount(c.quantityGrams, latest) : null;
+            if (prevAmt !== nextAmt) {
+              changed = true;
+              snap.set(`${c.product.id}:${c.quantityGrams}`, nextAmt);
+            }
+          }
+        }
+        if (changed) {
+          await refreshCatalog();
+          setPriceChangedNotice(
+            language === 'te'
+              ? 'మీ కార్ట్‌లోని వస్తువుల ధరలు మారాయి. దయచేసి కొత్త ధరలను చూసి మళ్లీ ఆర్డర్ నిర్ధారించండి.'
+              : 'One or more item prices were just updated by the shop. Please review the updated prices above and click Place Order again to confirm.'
+          );
+          return;
+        }
+      }
+
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -372,6 +417,12 @@ export function CheckoutPage() {
                   </span>
                 </div>
               </div>
+
+              {priceChangedNotice && (
+                <p className="mt-4 rounded-xl border border-gold bg-gold/15 px-3.5 py-2.5 text-xs font-semibold text-burgundy">
+                  {priceChangedNotice}
+                </p>
+              )}
 
               {error && (
                 <p className="mt-4 rounded-xl bg-burgundy/10 px-3.5 py-2.5 text-xs font-medium text-burgundy">

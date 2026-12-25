@@ -29,14 +29,19 @@ import {
   sbAdminUpdatePaymentSettings,
   sbAdminUpdatePickupSettings,
   sbCleanupExpiredCompletedOrders,
+  sbCreateAdminSession,
   sbCreateOrder,
   sbCreateProduct,
   sbDeleteProduct,
+  sbGetAdminAuthRow,
   sbGetCatalog,
   sbGetOrderForCustomer,
+  sbIsAdminSessionValid,
+  sbRevokeAdminSession,
   sbSubmitUpiReference,
   sbUpdateProduct,
   sbUploadProductImage,
+  sbUpsertAdminAuthHash,
 } from './supabaseRest.js';
 
 export class DbNotConfiguredError extends Error {
@@ -65,6 +70,8 @@ interface LocalStoreData {
   orders: OrderRecord[];
   idempotencyMap: Record<string, string>;
   orderCounter: number;
+  adminAuth?: { passwordHash: string; tokenVersion: number } | null;
+  adminSessions?: Record<string, { tokenVersion: number; expiresAt: string; revoked: boolean }>;
 }
 
 function getLocalStorePath(): string {
@@ -1036,4 +1043,150 @@ export async function dbAdminUpdatePaymentSettings(settings: PaymentSettings): P
     WHERE id = 1
   `;
   return settings;
+}
+
+export async function dbGetAdminAuthState(): Promise<{
+  passwordHash: string | null;
+  tokenVersion: number;
+}> {
+  const sb = getSupabaseRestConfig();
+  if (sb) {
+    const row = await sbGetAdminAuthRow(sb);
+    return row ? { passwordHash: row.passwordHash, tokenVersion: row.tokenVersion } : { passwordHash: null, tokenVersion: 1 };
+  }
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    return store.adminAuth
+      ? { passwordHash: store.adminAuth.passwordHash, tokenVersion: store.adminAuth.tokenVersion }
+      : { passwordHash: null, tokenVersion: 1 };
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  await sql`
+    CREATE TABLE IF NOT EXISTS admin_auth (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      password_hash TEXT NOT NULL,
+      token_version INTEGER NOT NULL DEFAULT 1,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  const rows = (await sql`SELECT password_hash, token_version FROM admin_auth WHERE id = 1`) as Record<string, unknown>[];
+  if (rows.length === 0) return { passwordHash: null, tokenVersion: 1 };
+  return { passwordHash: String(rows[0].password_hash), tokenVersion: Number(rows[0].token_version ?? 1) };
+}
+
+export async function dbSetAdminPasswordHash(passwordHash: string): Promise<number> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbUpsertAdminAuthHash(sb, passwordHash);
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    const nextVersion = (store.adminAuth?.tokenVersion ?? 1) + 1;
+    store.adminAuth = { passwordHash, tokenVersion: nextVersion };
+    if (store.adminSessions) {
+      for (const s of Object.values(store.adminSessions)) s.revoked = true;
+    }
+    writeLocalStore(store);
+    return nextVersion;
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  const cur = await dbGetAdminAuthState();
+  const nextVersion = cur.tokenVersion + 1;
+  await sql`
+    INSERT INTO admin_auth (id, password_hash, token_version, updated_at)
+    VALUES (1, ${passwordHash}, ${nextVersion}, NOW())
+    ON CONFLICT (id) DO UPDATE
+      SET password_hash = EXCLUDED.password_hash,
+          token_version = EXCLUDED.token_version,
+          updated_at = NOW()
+  `;
+  await sql`UPDATE admin_sessions SET revoked = TRUE WHERE revoked = FALSE`;
+  return nextVersion;
+}
+
+export async function dbCreateAdminSession(params: {
+  jti: string;
+  tokenVersion: number;
+  expiresAt: string;
+}): Promise<void> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbCreateAdminSession(sb, params);
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    store.adminSessions = store.adminSessions || {};
+    store.adminSessions[params.jti] = {
+      tokenVersion: params.tokenVersion,
+      expiresAt: params.expiresAt,
+      revoked: false,
+    };
+    writeLocalStore(store);
+    return;
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  await sql`
+    CREATE TABLE IF NOT EXISTS admin_sessions (
+      jti TEXT PRIMARY KEY,
+      token_version INTEGER NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      revoked BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    INSERT INTO admin_sessions (jti, token_version, expires_at, revoked)
+    VALUES (${params.jti}, ${params.tokenVersion}, ${params.expiresAt}::timestamptz, FALSE)
+  `;
+}
+
+export async function dbIsAdminSessionValid(jti: string, tokenVersion: number): Promise<boolean> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbIsAdminSessionValid(sb, jti, tokenVersion);
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    const sess = store.adminSessions?.[jti];
+    if (!sess || sess.revoked) return false;
+    if (sess.tokenVersion !== tokenVersion) return false;
+    if (new Date(sess.expiresAt).getTime() <= Date.now()) return false;
+    const authState = await dbGetAdminAuthState();
+    return tokenVersion === authState.tokenVersion;
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  const rows = (await sql`
+    SELECT token_version, expires_at, revoked FROM admin_sessions WHERE jti = ${jti}
+  `) as Record<string, unknown>[];
+  if (rows.length === 0) return false;
+  const r = rows[0];
+  if (Boolean(r.revoked)) return false;
+  if (Number(r.token_version) !== tokenVersion) return false;
+  if (new Date(String(r.expires_at)).getTime() <= Date.now()) return false;
+  const authState = await dbGetAdminAuthState();
+  return tokenVersion === authState.tokenVersion;
+}
+
+export async function dbRevokeAdminSession(jti: string): Promise<void> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbRevokeAdminSession(sb, jti);
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    if (store.adminSessions?.[jti]) {
+      store.adminSessions[jti].revoked = true;
+      writeLocalStore(store);
+    }
+    return;
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  await sql`UPDATE admin_sessions SET revoked = TRUE WHERE jti = ${jti}`;
 }

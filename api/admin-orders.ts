@@ -10,7 +10,7 @@ import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server
 import type { OrderStatus, PaymentSettings, PaymentStatus, PickupSettings } from '../src/types/phase2';
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  if (!isAdminAuthenticated(req)) {
+  if (!(await isAdminAuthenticated(req))) {
     sendJson(res, 401, { error: 'Unauthorized. Owner login required.' });
     return;
   }

@@ -580,3 +580,84 @@ export async function sbAdminUpdatePaymentSettings(
   });
   return settings;
 }
+
+export async function sbGetAdminAuthRow(
+  cfg: SupabaseRestConfig
+): Promise<{ passwordHash: string; tokenVersion: number } | null> {
+  const rows = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    'admin_auth?id=eq.1&select=password_hash,token_version'
+  );
+  if (rows.length === 0) return null;
+  return {
+    passwordHash: String(rows[0].password_hash),
+    tokenVersion: Number(rows[0].token_version ?? 1),
+  };
+}
+
+export async function sbUpsertAdminAuthHash(
+  cfg: SupabaseRestConfig,
+  passwordHash: string
+): Promise<number> {
+  const cur = await sbGetAdminAuthRow(cfg);
+  const nextVersion = cur ? cur.tokenVersion + 1 : 2;
+  await sbFetch<unknown>(cfg, 'admin_auth?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({
+      id: 1,
+      password_hash: passwordHash,
+      token_version: nextVersion,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  await sbFetch<unknown>(cfg, 'admin_sessions?revoked=eq.false', {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ revoked: true }),
+  });
+  return nextVersion;
+}
+
+export async function sbCreateAdminSession(
+  cfg: SupabaseRestConfig,
+  params: { jti: string; tokenVersion: number; expiresAt: string }
+): Promise<void> {
+  await sbFetch<unknown>(cfg, 'admin_sessions', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({
+      jti: params.jti,
+      token_version: params.tokenVersion,
+      expires_at: params.expiresAt,
+      revoked: false,
+    }),
+  });
+}
+
+export async function sbIsAdminSessionValid(
+  cfg: SupabaseRestConfig,
+  jti: string,
+  tokenVersion: number
+): Promise<boolean> {
+  const rows = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    `admin_sessions?jti=eq.${encodeURIComponent(jti)}&select=token_version,expires_at,revoked`
+  );
+  if (rows.length === 0) return false;
+  const row = rows[0];
+  if (Boolean(row.revoked)) return false;
+  if (Number(row.token_version) !== tokenVersion) return false;
+  if (new Date(String(row.expires_at)).getTime() <= Date.now()) return false;
+  const authRow = await sbGetAdminAuthRow(cfg);
+  const currentVersion = authRow ? authRow.tokenVersion : 1;
+  return tokenVersion === currentVersion;
+}
+
+export async function sbRevokeAdminSession(cfg: SupabaseRestConfig, jti: string): Promise<void> {
+  await sbFetch<unknown>(cfg, `admin_sessions?jti=eq.${encodeURIComponent(jti)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ revoked: true }),
+  });
+}

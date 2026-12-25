@@ -7,7 +7,7 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BASE64_BYTES = 4 * 1024 * 1024; // 4 MB
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  if (!isAdminAuthenticated(req)) {
+  if (!(await isAdminAuthenticated(req))) {
     sendJson(res, 401, { error: 'Unauthorized. Owner login required.' });
     return;
   }

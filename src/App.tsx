@@ -23,12 +23,20 @@ export default function App() {
   const { t, isTransitioning } = useLanguage();
   const { routePath } = useStore();
 
+  // Independent standalone layout for /admin (no customer header, nav, footer, or welcome overlay)
+  if (routePath === '/admin' || routePath.startsWith('/admin/')) {
+    return (
+      <div className="min-h-screen bg-cream text-cocoa">
+        <AdminPage />
+      </div>
+    );
+  }
+
   const renderMain = () => {
     if (routePath === '/cart') return <CartPage />;
     if (routePath === '/checkout') return <CheckoutPage />;
     if (routePath === '/order') return <OrderPage />;
     if (routePath === '/invoice') return <InvoicePage />;
-    if (routePath === '/admin') return <AdminPage />;
 
     return (
       <>

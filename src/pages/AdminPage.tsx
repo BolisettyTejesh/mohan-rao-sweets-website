@@ -5,6 +5,8 @@ import {
   Clock,
   CreditCard,
   Edit3,
+  Eye,
+  EyeOff,
   FileText,
   Globe,
   Home,
@@ -37,7 +39,25 @@ import { computeDiscountPercent, formatInr, formatWeight } from '../utils/quanti
 type AdminTab = 'home' | 'products' | 'add' | 'orders' | 'prices' | 'schedule' | 'settings';
 
 const ADMIN_LANG_KEY = 'mrs_admin_lang';
+const TAB_TOKEN_KEY = 'mrs_admin_tab_token';
 const RETENTION_MS = 48 * 60 * 60 * 1000;
+
+function getTabToken(): string {
+  try {
+    return sessionStorage.getItem(TAB_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function setTabToken(token: string): void {
+  try {
+    if (token) sessionStorage.setItem(TAB_TOKEN_KEY, token);
+    else sessionStorage.removeItem(TAB_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 interface ProductFormState {
   editingId: string | null;
@@ -150,6 +170,16 @@ export function AdminPage() {
   const [newBlockedDate, setNewBlockedDate] = useState('');
   const [localPayment, setLocalPayment] = useState<PaymentSettings>(paymentSettings);
 
+  // Change Admin Password state
+  const [showPwdForm, setShowPwdForm] = useState(false);
+  const [curPwd, setCurPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [showPwdText, setShowPwdText] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [savingPwd, setSavingPwd] = useState(false);
+  const [loginBanner, setLoginBanner] = useState<string | null>(null);
+
   useEffect(() => setLocalPickup(pickupSettings), [pickupSettings]);
   useEffect(() => setLocalPayment(paymentSettings), [paymentSettings]);
 
@@ -158,26 +188,36 @@ export function AdminPage() {
     window.setTimeout(() => setSaveNotice(null), 3500);
   };
 
+  const adminFetch = useCallback(async (url: string, init: RequestInit = {}) => {
+    const token = getTabToken();
+    const headers: Record<string, string> = {
+      ...((init.headers as Record<string, string>) || {}),
+    };
+    if (token) headers['X-Admin-Tab-Token'] = token;
+    const res = await fetch(url, { ...init, headers, cache: 'no-store' });
+    if (res.status === 401) {
+      setTabToken('');
+      setAuthenticated(false);
+    }
+    return res;
+  }, []);
+
   const loadOrders = useCallback(async () => {
     const qs = new URLSearchParams();
     if (searchQuery.trim()) qs.set('search', searchQuery.trim());
     if (statusFilter !== 'all') qs.set('status', statusFilter);
-    const res = await fetch(`/api/admin-orders?${qs.toString()}`, { cache: 'no-store' });
-    if (res.status === 401) {
-      setAuthenticated(false);
-      return;
-    }
+    const res = await adminFetch(`/api/admin-orders?${qs.toString()}`);
     if (res.ok) {
       const data = (await res.json()) as { orders: OrderRecord[]; stats: AdminStats };
       setOrders(data.orders);
       setStats(data.stats);
     }
-  }, [searchQuery, statusFilter]);
+  }, [adminFetch, searchQuery, statusFilter]);
 
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch('/api/admin-auth', { cache: 'no-store' });
+        const res = await adminFetch('/api/admin-auth');
         const data = (await res.json()) as { authenticated: boolean; configured: boolean };
         setAuthenticated(Boolean(data.authenticated));
         setConfigured(Boolean(data.configured));
@@ -185,7 +225,7 @@ export function AdminPage() {
         setAuthChecked(true);
       }
     })();
-  }, []);
+  }, [adminFetch]);
 
   useEffect(() => {
     if (authenticated) {
@@ -196,23 +236,69 @@ export function AdminPage() {
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    setLoginBanner(null);
     const res = await fetch('/api/admin-auth', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password }),
     });
-    const data = (await res.json()) as { authenticated?: boolean; error?: string };
-    if (!res.ok || !data.authenticated) {
+    const data = (await res.json()) as {
+      authenticated?: boolean;
+      tabToken?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.authenticated || !data.tabToken) {
       setAuthError(data.error || 'Invalid credentials.');
       return;
     }
+    setTabToken(data.tabToken);
     setPassword('');
     setAuthenticated(true);
   };
 
   const handleLogout = async () => {
-    await fetch('/api/admin-auth', { method: 'DELETE' });
+    await adminFetch('/api/admin-auth', { method: 'DELETE' });
+    setTabToken('');
     setAuthenticated(false);
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwdError(null);
+    if (newPwd.trim().length < 12) {
+      setPwdError(at.settings.minLengthHint);
+      return;
+    }
+    if (newPwd.trim() !== confirmPwd.trim()) {
+      setPwdError('New password and confirmation do not match.');
+      return;
+    }
+    setSavingPwd(true);
+    try {
+      const res = await adminFetch('/api/admin-auth', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: curPwd,
+          newPassword: newPwd,
+          confirmPassword: confirmPwd,
+        }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setPwdError(data.error || 'Unable to change password.');
+        return;
+      }
+      setCurPwd('');
+      setNewPwd('');
+      setConfirmPwd('');
+      setShowPwdForm(false);
+      setTabToken('');
+      setAuthenticated(false);
+      setLoginBanner(at.settings.passwordChangedSuccess);
+    } finally {
+      setSavingPwd(false);
+    }
   };
 
   const handleImageSelect = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -222,7 +308,7 @@ export function AdminPage() {
     setUploadingImg(true);
     try {
       const prepared = await prepareProductImageUpload(file);
-      const res = await fetch('/api/admin-upload', {
+      const res = await adminFetch('/api/admin-upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(prepared),
@@ -305,7 +391,7 @@ export function AdminPage() {
         originalPrice1kg: o1k && p1k ? o1k : null,
       };
 
-      const res = await fetch('/api/admin-products', {
+      const res = await adminFetch('/api/admin-products', {
         method: form.editingId ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -331,7 +417,7 @@ export function AdminPage() {
   };
 
   const quickToggleAvailability = async (product: CatalogProduct) => {
-    const res = await fetch('/api/admin-products', {
+    const res = await adminFetch('/api/admin-products', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: product.id, isAvailable: !product.isAvailable }),
@@ -352,8 +438,8 @@ export function AdminPage() {
       price1kg: number | null;
       originalPrice1kg: number | null;
     }
-  ) => {
-    const res = await fetch('/api/admin-products', {
+  ): Promise<boolean> => {
+    const res = await adminFetch('/api/admin-products', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: product.id, ...patch }),
@@ -361,15 +447,16 @@ export function AdminPage() {
     const data = (await res.json()) as { error?: string };
     if (!res.ok) {
       flash(data.error || 'Could not save prices.', 'err');
-      return;
+      return false;
     }
     await refreshCatalog();
-    flash(`${product.name} — ${at.product.updatedSuccess}`, 'ok');
+    flash(`${product.name} — ${at.product.pricesUpdatedSuccess}`, 'ok');
+    return true;
   };
 
   const confirmDeleteProduct = async () => {
     if (!deleteTarget) return;
-    const res = await fetch(`/api/admin-products?id=${encodeURIComponent(deleteTarget.id)}`, {
+    const res = await adminFetch(`/api/admin-products?id=${encodeURIComponent(deleteTarget.id)}`, {
       method: 'DELETE',
     });
     const data = (await res.json()) as { action?: 'deleted' | 'archived'; error?: string };
@@ -386,7 +473,7 @@ export function AdminPage() {
     orderId: string,
     patch: { orderStatus?: OrderStatus; paymentStatus?: PaymentStatus }
   ) => {
-    const res = await fetch('/api/admin-orders', {
+    const res = await adminFetch('/api/admin-orders', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ orderId, ...patch }),
@@ -399,7 +486,7 @@ export function AdminPage() {
 
   const savePickup = async (e: FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/admin-orders', {
+    const res = await adminFetch('/api/admin-orders', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'pickup', pickupSettings: localPickup }),
@@ -412,7 +499,7 @@ export function AdminPage() {
 
   const savePayment = async (e: FormEvent) => {
     e.preventDefault();
-    const res = await fetch('/api/admin-orders', {
+    const res = await adminFetch('/api/admin-orders', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'payment', paymentSettings: localPayment }),
@@ -471,6 +558,12 @@ export function AdminPage() {
             <h1 className="font-serif text-2xl font-semibold">{at.loginTitle}</h1>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-cocoa-muted">{at.loginSubtitle}</p>
+
+          {loginBanner && (
+            <div className="mt-4 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-900">
+              {loginBanner}
+            </div>
+          )}
 
           {!configured && (
             <div className="mt-4 space-y-2 rounded-2xl border border-burgundy/25 bg-burgundy/10 p-4 text-xs text-burgundy">
@@ -1358,79 +1451,184 @@ export function AdminPage() {
 
         {/* TAB 7: SETTINGS */}
         {tab === 'settings' && (
-          <form
-            onSubmit={savePayment}
-            className="mt-6 max-w-2xl space-y-5 rounded-3xl border border-gold/25 bg-surface p-7 shadow-xs"
-          >
-            <h2 className="font-serif text-xl font-bold text-burgundy">{at.settings.title}</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-semibold">{at.settings.upiId}</label>
-                <input
-                  type="text"
-                  value={localPayment.upiId}
-                  onChange={(e) => setLocalPayment({ ...localPayment, upiId: e.target.value })}
-                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold">{at.settings.upiQrUrl}</label>
-                <input
-                  type="text"
-                  value={localPayment.upiQrUrl}
-                  onChange={(e) => setLocalPayment({ ...localPayment, upiQrUrl: e.target.value })}
-                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold">
-                  {at.settings.discountPercent}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step="0.5"
-                  value={localPayment.discountPercent}
-                  onChange={(e) =>
-                    setLocalPayment({ ...localPayment, discountPercent: Number(e.target.value) })
-                  }
-                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold">{at.settings.gstPercent}</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={28}
-                  step="0.5"
-                  value={localPayment.gstPercent}
-                  onChange={(e) =>
-                    setLocalPayment({ ...localPayment, gstPercent: Number(e.target.value) })
-                  }
-                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold">{at.settings.instructions}</label>
-              <textarea
-                rows={3}
-                value={localPayment.paymentInstructions}
-                onChange={(e) =>
-                  setLocalPayment({ ...localPayment, paymentInstructions: e.target.value })
-                }
-                className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="cursor-pointer rounded-full bg-burgundy px-7 py-3 text-sm font-bold text-surface"
+          <div className="mt-6 space-y-6">
+            <form
+              onSubmit={savePayment}
+              className="max-w-2xl space-y-5 rounded-3xl border border-gold/25 bg-surface p-7 shadow-xs"
             >
-              {at.settings.save}
-            </button>
-          </form>
+              <h2 className="font-serif text-xl font-bold text-burgundy">{at.settings.title}</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">{at.settings.upiId}</label>
+                  <input
+                    type="text"
+                    value={localPayment.upiId}
+                    onChange={(e) => setLocalPayment({ ...localPayment, upiId: e.target.value })}
+                    className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">{at.settings.upiQrUrl}</label>
+                  <input
+                    type="text"
+                    value={localPayment.upiQrUrl}
+                    onChange={(e) => setLocalPayment({ ...localPayment, upiQrUrl: e.target.value })}
+                    className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">
+                    {at.settings.discountPercent}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.5"
+                    value={localPayment.discountPercent}
+                    onChange={(e) =>
+                      setLocalPayment({ ...localPayment, discountPercent: Number(e.target.value) })
+                    }
+                    className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold">{at.settings.gstPercent}</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={28}
+                    step="0.5"
+                    value={localPayment.gstPercent}
+                    onChange={(e) =>
+                      setLocalPayment({ ...localPayment, gstPercent: Number(e.target.value) })
+                    }
+                    className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">{at.settings.instructions}</label>
+                <textarea
+                  rows={3}
+                  value={localPayment.paymentInstructions}
+                  onChange={(e) =>
+                    setLocalPayment({ ...localPayment, paymentInstructions: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                />
+              </div>
+              <button
+                type="submit"
+                className="cursor-pointer rounded-full bg-burgundy px-7 py-3 text-sm font-bold text-surface"
+              >
+                {at.settings.save}
+              </button>
+            </form>
+
+            {/* Change Admin Password Section */}
+            <div className="max-w-2xl rounded-3xl border border-gold/30 bg-surface p-7 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Lock className="h-5 w-5 text-gold-dark" />
+                  <h2 className="font-serif text-xl font-bold text-burgundy">
+                    {at.settings.changePasswordTitle}
+                  </h2>
+                </div>
+                {!showPwdForm && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowPwdForm(true);
+                      setPwdError(null);
+                    }}
+                    className="cursor-pointer rounded-full bg-burgundy px-5 py-2.5 text-xs font-bold text-surface hover:bg-burgundy-dark"
+                  >
+                    {at.settings.changePasswordBtn}
+                  </button>
+                )}
+              </div>
+
+              {showPwdForm && (
+                <form onSubmit={handleChangePassword} className="mt-5 space-y-4">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowPwdText((v) => !v)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-burgundy"
+                    >
+                      {showPwdText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      <span>
+                        {showPwdText ? at.settings.hidePasswords : at.settings.showPasswords}
+                      </span>
+                    </button>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">
+                      {at.settings.currentPassword}
+                    </label>
+                    <input
+                      type={showPwdText ? 'text' : 'password'}
+                      required
+                      value={curPwd}
+                      onChange={(e) => setCurPwd(e.target.value)}
+                      className="w-full rounded-xl border border-gold/40 bg-cream-light px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">
+                      {at.settings.newPassword}
+                    </label>
+                    <input
+                      type={showPwdText ? 'text' : 'password'}
+                      required
+                      minLength={12}
+                      value={newPwd}
+                      onChange={(e) => setNewPwd(e.target.value)}
+                      className="w-full rounded-xl border border-gold/40 bg-cream-light px-3.5 py-2.5 text-sm"
+                    />
+                    <p className="mt-1 text-[11px] text-cocoa-muted">{at.settings.minLengthHint}</p>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold">
+                      {at.settings.confirmPassword}
+                    </label>
+                    <input
+                      type={showPwdText ? 'text' : 'password'}
+                      required
+                      minLength={12}
+                      value={confirmPwd}
+                      onChange={(e) => setConfirmPwd(e.target.value)}
+                      className="w-full rounded-xl border border-gold/40 bg-cream-light px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                  {pwdError && <p className="text-xs font-semibold text-burgundy">{pwdError}</p>}
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingPwd}
+                      className="cursor-pointer rounded-full bg-burgundy px-6 py-2.5 text-xs font-bold text-surface hover:bg-burgundy-dark disabled:opacity-50"
+                    >
+                      {at.settings.changePasswordBtn}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPwdForm(false);
+                        setCurPwd('');
+                        setNewPwd('');
+                        setConfirmPwd('');
+                        setPwdError(null);
+                      }}
+                      className="cursor-pointer rounded-full border border-gold/40 px-5 py-2.5 text-xs font-semibold text-cocoa"
+                    >
+                      {at.product.cancel}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
         )}
       </div>
 
@@ -1482,8 +1680,10 @@ function QuickPriceRow({
       price1kg: number | null;
       originalPrice1kg: number | null;
     }
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [p250, setP250] = useState(toStr(product.price250g));
   const [o250, setO250] = useState(toStr(product.originalPrice250g));
   const [p500, setP500] = useState(toStr(product.price500g));
@@ -1491,73 +1691,179 @@ function QuickPriceRow({
   const [p1k, setP1k] = useState(toStr(product.price1kg ?? product.pricePerKg));
   const [o1k, setO1k] = useState(toStr(product.originalPrice1kg));
 
+  useEffect(() => {
+    setP250(toStr(product.price250g));
+    setO250(toStr(product.originalPrice250g));
+    setP500(toStr(product.price500g));
+    setO500(toStr(product.originalPrice500g));
+    setP1k(toStr(product.price1kg ?? product.pricePerKg));
+    setO1k(toStr(product.originalPrice1kg));
+  }, [product]);
+
+  const saved1kg = product.price1kg ?? product.pricePerKg ?? null;
+  const updatedLabel = product.updatedAt
+    ? new Date(product.updatedAt).toLocaleDateString('en-IN', {
+        dateStyle: 'medium',
+      })
+    : '—';
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const ok = await onSave(product, {
+        price250g: parseNumOrNull(p250),
+        originalPrice250g: parseNumOrNull(o250),
+        price500g: parseNumOrNull(p500),
+        originalPrice500g: parseNumOrNull(o500),
+        price1kg: parseNumOrNull(p1k),
+        originalPrice1kg: parseNumOrNull(o1k),
+      });
+      if (ok) setEditing(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <div className="rounded-2xl border border-gold/25 bg-surface p-4 shadow-xs">
+    <div className="rounded-2xl border border-gold/25 bg-surface p-5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           {product.image && (
             <img
               src={product.image}
               alt={product.name}
-              className="h-12 w-12 rounded-xl object-cover"
+              className="h-14 w-14 rounded-xl object-cover"
             />
           )}
-          <span className="font-serif text-base font-bold text-burgundy">{product.name}</span>
+          <div>
+            <p className="font-serif text-lg font-bold text-burgundy">{product.name}</p>
+            <p className="text-[11px] text-cocoa-muted">
+              {at.product.lastUpdated}: {updatedLabel}
+            </p>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            void onSave(product, {
-              price250g: parseNumOrNull(p250),
-              originalPrice250g: parseNumOrNull(o250),
-              price500g: parseNumOrNull(p500),
-              originalPrice500g: parseNumOrNull(o500),
-              price1kg: parseNumOrNull(p1k),
-              originalPrice1kg: parseNumOrNull(o1k),
-            })
-          }
-          className="cursor-pointer rounded-full bg-burgundy px-5 py-2 text-xs font-bold text-surface hover:bg-burgundy-dark"
-        >
-          {at.product.updateProduct}
-        </button>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-burgundy px-5 py-2.5 text-xs font-bold text-surface hover:bg-burgundy-dark"
+          >
+            <Edit3 className="h-3.5 w-3.5 text-gold-soft" />
+            <span>{at.product.editPrice}</span>
+          </button>
+        )}
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        {[
-          { label: '250 g', sell: p250, setSell: setP250, orig: o250, setOrig: setO250 },
-          { label: '500 g', sell: p500, setSell: setP500, orig: o500, setOrig: setO500 },
-          { label: '1 kg', sell: p1k, setSell: setP1k, orig: o1k, setOrig: setO1k },
-        ].map((tier) => {
-          const disc = computeDiscountPercent(parseNumOrNull(tier.orig), parseNumOrNull(tier.sell));
-          return (
-            <div key={tier.label} className="rounded-xl border border-gold/25 bg-cream-light p-2.5">
-              <div className="flex items-center justify-between text-xs font-bold text-burgundy">
-                <span>{tier.label}</span>
-                {disc > 0 && <span>{disc}% OFF</span>}
-              </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  value={tier.sell}
-                  onChange={(e) => tier.setSell(e.target.value)}
-                  placeholder="Price ₹"
-                  className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  value={tier.orig}
-                  onChange={(e) => tier.setOrig(e.target.value)}
-                  placeholder="Orig ₹"
-                  className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
-                />
-              </div>
+      {/* Current Saved Price Display */}
+      {!editing ? (
+        <div className="mt-4">
+          <p className="mb-2 text-[11px] font-bold tracking-wider text-gold-dark uppercase">
+            {at.product.currentPrice}
+          </p>
+          {!product.isPriceConfigured ? (
+            <p className="text-sm font-semibold text-cocoa-muted">{at.product.noPriceSet}</p>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {[
+                { label: '250 g', sell: product.price250g ?? null, orig: product.originalPrice250g ?? null },
+                { label: '500 g', sell: product.price500g ?? null, orig: product.originalPrice500g ?? null },
+                { label: '1 kg', sell: saved1kg, orig: product.originalPrice1kg ?? null },
+              ].map((tier) => {
+                const disc = computeDiscountPercent(tier.orig, tier.sell);
+                return (
+                  <div
+                    key={tier.label}
+                    className="flex items-center justify-between rounded-xl border border-gold/25 bg-cream-light px-3.5 py-2.5 text-sm"
+                  >
+                    <span className="font-semibold text-cocoa">{tier.label}:</span>
+                    <div className="flex items-baseline gap-1.5">
+                      {tier.sell && tier.sell > 0 ? (
+                        <>
+                          {disc > 0 && tier.orig && (
+                            <span className="text-xs text-cocoa-muted line-through">
+                              {formatInr(tier.orig)}
+                            </span>
+                          )}
+                          <span className="font-bold text-burgundy">{formatInr(tier.sell)}</span>
+                          {disc > 0 && (
+                            <span className="rounded-full bg-burgundy px-2 py-0.5 text-[10px] font-bold text-gold-soft">
+                              {disc}% OFF
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-cocoa-muted">—</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3 border-t border-gold/20 pt-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { label: '250 g', sell: p250, setSell: setP250, orig: o250, setOrig: setO250 },
+              { label: '500 g', sell: p500, setSell: setP500, orig: o500, setOrig: setO500 },
+              { label: '1 kg', sell: p1k, setSell: setP1k, orig: o1k, setOrig: setO1k },
+            ].map((tier) => {
+              const disc = computeDiscountPercent(
+                parseNumOrNull(tier.orig),
+                parseNumOrNull(tier.sell)
+              );
+              return (
+                <div
+                  key={tier.label}
+                  className="rounded-xl border border-gold/30 bg-cream-light p-3"
+                >
+                  <div className="flex items-center justify-between text-xs font-bold text-burgundy">
+                    <span>{tier.label}</span>
+                    {disc > 0 && <span>{disc}% OFF</span>}
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      value={tier.sell}
+                      onChange={(e) => tier.setSell(e.target.value)}
+                      placeholder="Price ₹"
+                      className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={tier.orig}
+                      onChange={(e) => tier.setOrig(e.target.value)}
+                      placeholder="Orig ₹"
+                      className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleSave()}
+              className="cursor-pointer rounded-full bg-burgundy px-6 py-2.5 text-xs font-bold text-surface hover:bg-burgundy-dark disabled:opacity-50"
+            >
+              {at.product.saveChanges}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="cursor-pointer rounded-full border border-gold/40 px-5 py-2.5 text-xs font-semibold text-cocoa"
+            >
+              {at.product.cancel}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -47,7 +47,7 @@ function validateDiscountPair(
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
-  if (!isAdminAuthenticated(req)) {
+  if (!(await isAdminAuthenticated(req))) {
     sendJson(res, 401, { error: 'Unauthorized. Owner login required.' });
     return;
   }
