@@ -54,18 +54,18 @@ export function Navbar() {
     >
       <nav
         aria-label={t.accessibility.primaryNav}
-        className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6 lg:gap-4 lg:px-6 xl:gap-5 xl:px-10"
+        className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-2 px-3 sm:h-20 sm:px-6 lg:gap-4 lg:px-6 xl:gap-5 xl:px-10"
       >
         {/* Wordmark + Minimal Gold Emblem */}
         <a
           href="/#home"
           onClick={(e) => handleAnchorClick(e, '#home')}
-          className="group flex min-w-0 shrink-0 items-center gap-2 text-burgundy transition-opacity hover:opacity-90 sm:gap-2.5"
+          className="group flex min-w-0 shrink items-center gap-2 text-burgundy transition-opacity hover:opacity-90 sm:gap-2.5"
         >
-          <BrandEmblem className="h-8 w-8 shrink-0 text-gold transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9" />
+          <BrandEmblem className="h-7 w-7 shrink-0 text-gold transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9" />
           <div className="min-w-0 leading-none">
             <span
-              className="block truncate font-serif text-[1.02rem] font-semibold tracking-tight text-burgundy sm:text-xl lg:text-[1.08rem] xl:text-xl"
+              className="block truncate font-serif text-[0.98rem] font-semibold tracking-tight text-burgundy sm:text-xl lg:text-[1.08rem] xl:text-xl"
               style={{ fontFamily: 'var(--font-serif)' }}
               lang="en"
             >
@@ -110,7 +110,7 @@ export function Navbar() {
         </ul>
 
         {/* Right Actions: Language Switcher + Cart Button + Call Now + Mobile Hamburger */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
           <div className="hidden lg:block">
             <LanguageSwitcher variant="desktop" />
           </div>
@@ -119,7 +119,7 @@ export function Navbar() {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label={`${t.phase2.cartLabel} (${cartCount})`}
-            className="relative inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-gold/45 bg-surface px-3 text-xs font-medium text-burgundy shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-burgundy/40 sm:px-3.5"
+            className="relative inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-gold/45 bg-surface px-2.5 text-xs font-medium text-burgundy shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-burgundy/40 sm:px-3.5"
           >
             <ShoppingBag className="h-4 w-4 text-burgundy" aria-hidden="true" />
             <span className="hidden sm:inline">{t.phase2.cartLabel}</span>
@@ -130,17 +130,16 @@ export function Navbar() {
 
           <a
             href={BUSINESS.primaryPhone.telHref}
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-burgundy px-3.5 py-2.5 text-[13px] font-medium text-surface shadow-[0_10px_24px_-12px_rgba(100,30,40,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-burgundy-dark sm:px-4 xl:px-5 xl:text-sm"
+            className="hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-burgundy px-4 py-2.5 text-[13px] font-medium text-surface shadow-[0_10px_24px_-12px_rgba(100,30,40,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-burgundy-dark sm:inline-flex xl:px-5 xl:text-sm"
           >
             <Phone className="h-4 w-4 text-gold-soft" aria-hidden="true" />
-            <span className="hidden sm:inline">{t.nav.callNow}</span>
-            <span className="sm:hidden">{t.nav.callShort}</span>
+            <span>{t.nav.callNow}</span>
           </a>
 
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-gold/35 bg-surface/80 text-burgundy transition-colors hover:border-burgundy/40 hover:bg-surface lg:hidden"
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-gold/45 bg-surface text-burgundy shadow-xs transition-colors hover:border-burgundy/40 lg:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-nav-drawer"
             aria-label={menuOpen ? t.accessibility.closeMenu : t.accessibility.openMenu}
