@@ -1,236 +1,75 @@
 /**
- * Exact 26-item Sweets & Hots menu for Mohan Rao Sweets.
+ * Unified 49-item Sweets & Hots gallery for Mohan Rao Sweets.
  *
- * IMPORTANT:
- * - Preserve exact product spellings verbatim in both English and Telugu views.
- * - Do NOT invent prices, ingredients, availability, or unconfirmed descriptions.
- * - Unfamiliar local items (Akber, Chandamama, Kalakni, Mundhi, Posa) use a
- *   neutral placeholder until owner-supplied photographs are available.
- * - Remaining 3 confirmed items (Chakalu, Heart Symbol Biscuits, Moon Symbol Biscuits)
- *   safely use the placeholder until the Nano Banana quota resets (~5 hours).
+ * - NO categories (rendered in one continuous responsive gallery grid).
+ * - Preserves all 26 original items + 22 unique additional items + Jangri = 49 exact items.
+ *   (`Chakalu` appeared in both lists and is preserved once without duplication.)
+ * - Zero invented prices, ingredients, availability, or unconfirmed descriptions.
+ * - Unfamiliar local items and items awaiting Nano Banana quota reset use the
+ *   refined neutral "Photo Pending" placeholder — never guessed or duplicated.
  */
-
-export type MenuCategoryId =
-  | 'traditional-sweets'
-  | 'special-sweets'
-  | 'mixtures-snacks'
-  | 'andhra-specials'
-  | 'biscuits-special-items';
-
-export interface MenuCategoryDef {
-  id: MenuCategoryId;
-  labelKey: MenuCategoryId;
-}
 
 export interface MenuItem {
   id: string;
-  /** Exact name provided by the business — never rename or translate. */
+  /** Exact name provided by the business. */
   name: string;
-  categoryId: MenuCategoryId;
   /** Local image path under /public/images/menu/, or null for neutral placeholder. */
   image: string | null;
   /** Whether this item awaits a photograph. */
   isPlaceholder: boolean;
 }
 
-export const MENU_CATEGORIES: MenuCategoryDef[] = [
-  { id: 'traditional-sweets', labelKey: 'traditional-sweets' },
-  { id: 'special-sweets', labelKey: 'special-sweets' },
-  { id: 'mixtures-snacks', labelKey: 'mixtures-snacks' },
-  { id: 'andhra-specials', labelKey: 'andhra-specials' },
-  { id: 'biscuits-special-items', labelKey: 'biscuits-special-items' },
-];
-
 export const MENU_ITEMS: MenuItem[] = [
-  // Traditional Sweets (6)
-  {
-    id: 'sana-boondi-laddu',
-    name: 'Sana Boondi Laddu',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/sana-boondi-laddu.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'lavu-boondi-laddu',
-    name: 'Lavu Boondi Laddu',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/lavu-boondi-laddu.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'papidi',
-    name: 'Papidi',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/papidi.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'mysore-pak',
-    name: 'Mysore Pak',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/mysore-pak.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'white-mysore-pak',
-    name: 'White Mysore Pak',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/white-mysore-pak.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'halwa-pieces',
-    name: 'Halwa Pieces',
-    categoryId: 'traditional-sweets',
-    image: '/images/menu/halwa-pieces.jpg',
-    isPlaceholder: false,
-  },
+  // Original 26 Products
+  { id: 'sana-boondi-laddu', name: 'Sana Boondi Laddu', image: '/images/menu/sana-boondi-laddu.jpg', isPlaceholder: false },
+  { id: 'lavu-boondi-laddu', name: 'Lavu Boondi Laddu', image: '/images/menu/lavu-boondi-laddu.jpg', isPlaceholder: false },
+  { id: 'papidi', name: 'Papidi', image: '/images/menu/papidi.jpg', isPlaceholder: false },
+  { id: 'mysore-pak', name: 'Mysore Pak', image: '/images/menu/mysore-pak.jpg', isPlaceholder: false },
+  { id: 'white-mysore-pak', name: 'White Mysore Pak', image: '/images/menu/white-mysore-pak.jpg', isPlaceholder: false },
+  { id: 'halwa-pieces', name: 'Halwa Pieces', image: '/images/menu/halwa-pieces.jpg', isPlaceholder: false },
+  { id: 'dry-fruits-laddu', name: 'Dry Fruits Laddu', image: '/images/menu/dry-fruits-laddu.jpg', isPlaceholder: false },
+  { id: 'akber', name: 'Akber', image: null, isPlaceholder: true },
+  { id: 'chandamama', name: 'Chandamama', image: null, isPlaceholder: true },
+  { id: 'kaja', name: 'Kaja', image: '/images/menu/kaja.jpg', isPlaceholder: false },
+  { id: 'kalakni', name: 'Kalakni', image: null, isPlaceholder: true },
+  { id: 'mixture-mundhi', name: 'Mixture Mundhi', image: null, isPlaceholder: true },
+  { id: 'plain-mundhi', name: 'Plain Mundhi', image: null, isPlaceholder: true },
+  { id: 'lavu-posa', name: 'Lavu Posa', image: null, isPlaceholder: true },
+  { id: 'sana-posa', name: 'Sana Posa', image: null, isPlaceholder: true },
+  { id: 'dal-mundhi', name: 'Dal Mundhi', image: null, isPlaceholder: true },
+  { id: 'popu-chakodi', name: 'Popu Chakodi', image: '/images/menu/popu-chakodi.jpg', isPlaceholder: false },
+  { id: 'plain-orange-chakodi', name: 'Plain Orange Chakodi', image: '/images/menu/plain-orange-chakodi.jpg', isPlaceholder: false },
+  { id: 'colour-batani', name: 'Colour Batani', image: '/images/menu/colour-batani.jpg', isPlaceholder: false },
+  { id: 'green-batani', name: 'Green Batani', image: '/images/menu/green-batani.jpg', isPlaceholder: false },
+  { id: 'sunnunda', name: 'Sunnunda', image: '/images/menu/sunnunda.jpg', isPlaceholder: false },
+  { id: 'putharekulu', name: 'Putharekulu', image: '/images/menu/putharekulu.jpg', isPlaceholder: false },
+  { id: 'chakalu', name: 'Chakalu', image: '/images/menu/chakalu.jpg', isPlaceholder: false },
+  { id: 'popu-undalu', name: 'Popu Undalu', image: '/images/menu/popu-undalu.jpg', isPlaceholder: false },
+  { id: 'heart-symbol-biscuits', name: 'Heart Symbol Biscuits', image: null, isPlaceholder: true },
+  { id: 'moon-symbol-biscuits', name: 'Moon Symbol Biscuits', image: '/images/menu/moon-symbol-biscuits.jpg', isPlaceholder: false },
 
-  // Special Sweets (3)
-  {
-    id: 'dry-fruits-laddu',
-    name: 'Dry Fruits Laddu',
-    categoryId: 'special-sweets',
-    image: '/images/menu/dry-fruits-laddu.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'akber',
-    name: 'Akber',
-    categoryId: 'special-sweets',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'kalakni',
-    name: 'Kalakni',
-    categoryId: 'special-sweets',
-    image: null,
-    isPlaceholder: true,
-  },
-
-  // Mixtures & Snacks (8)
-  {
-    id: 'mixture-mundhi',
-    name: 'Mixture Mundhi',
-    categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'plain-mundhi',
-    name: 'Plain Mundhi',
-    categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'dal-mundhi',
-    name: 'Dal Mundhi',
-    categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'popu-chakodi',
-    name: 'Popu Chakodi',
-    categoryId: 'mixtures-snacks',
-    image: '/images/menu/popu-chakodi.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'plain-orange-chakodi',
-    name: 'Plain Orange Chakodi',
-    categoryId: 'mixtures-snacks',
-    image: '/images/menu/plain-orange-chakodi.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'colour-batani',
-    name: 'Colour Batani',
-    categoryId: 'mixtures-snacks',
-    image: '/images/menu/colour-batani.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'green-batani',
-    name: 'Green Batani',
-    categoryId: 'mixtures-snacks',
-    image: '/images/menu/green-batani.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'chakalu',
-    name: 'Chakalu',
-    categoryId: 'mixtures-snacks',
-    image: null,
-    isPlaceholder: true,
-  },
-
-  // Traditional Andhra Specials (4)
-  {
-    id: 'kaja',
-    name: 'Kaja',
-    categoryId: 'andhra-specials',
-    image: '/images/menu/kaja.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'sunnunda',
-    name: 'Sunnunda',
-    categoryId: 'andhra-specials',
-    image: '/images/menu/sunnunda.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'putharekulu',
-    name: 'Putharekulu',
-    categoryId: 'andhra-specials',
-    image: '/images/menu/putharekulu.jpg',
-    isPlaceholder: false,
-  },
-  {
-    id: 'popu-undalu',
-    name: 'Popu Undalu',
-    categoryId: 'andhra-specials',
-    image: '/images/menu/popu-undalu.jpg',
-    isPlaceholder: false,
-  },
-
-  // Biscuits & Special Items (5)
-  {
-    id: 'heart-symbol-biscuits',
-    name: 'Heart Symbol Biscuits',
-    categoryId: 'biscuits-special-items',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'moon-symbol-biscuits',
-    name: 'Moon Symbol Biscuits',
-    categoryId: 'biscuits-special-items',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'chandamama',
-    name: 'Chandamama',
-    categoryId: 'biscuits-special-items',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'lavu-posa',
-    name: 'Lavu Posa',
-    categoryId: 'biscuits-special-items',
-    image: null,
-    isPlaceholder: true,
-  },
-  {
-    id: 'sana-posa',
-    name: 'Sana Posa',
-    categoryId: 'biscuits-special-items',
-    image: null,
-    isPlaceholder: true,
-  },
+  // Additional 23 Unique Products (Jangri included; duplicate Chakalu not repeated)
+  { id: 'jangri', name: 'Jangri', image: '/images/menu/jangri.jpg', isPlaceholder: false },
+  { id: 'bobbatlu', name: 'Bobbatlu', image: '/images/menu/bobbatlu.jpg', isPlaceholder: false },
+  { id: 'nuvvulundalu', name: 'Nuvvulundalu', image: '/images/menu/nuvvulundalu.jpg', isPlaceholder: false },
+  { id: 'vennundalu', name: 'Vennundalu', image: null, isPlaceholder: true },
+  { id: 'kapparundalu', name: 'Kapparundalu', image: null, isPlaceholder: true },
+  { id: 'panchadara-mithayi', name: 'Panchadara Mithayi', image: null, isPlaceholder: true },
+  { id: 'bellam-mithayi', name: 'Bellam Mithayi', image: null, isPlaceholder: true },
+  { id: 'maramarala-undalu', name: 'Maramarala Undalu', image: null, isPlaceholder: true },
+  { id: 'khajura-pandu', name: 'Khajura Pandu', image: null, isPlaceholder: true },
+  { id: 'potato-chips', name: 'Potato Chips', image: '/images/menu/potato-chips.jpg', isPlaceholder: false },
+  { id: 'corn-chips', name: 'Corn Chips', image: '/images/menu/corn-chips.jpg', isPlaceholder: false },
+  { id: 'aaku-pakodi', name: 'Aaku Pakodi', image: null, isPlaceholder: true },
+  { id: 'chakka-pakodi', name: 'Chakka Pakodi', image: null, isPlaceholder: true },
+  { id: 'minapindi-chakralu', name: 'Minapindi Chakralu', image: null, isPlaceholder: true },
+  { id: 'chinna-chakralu', name: 'Chinna Chakralu', image: null, isPlaceholder: true },
+  { id: 'chenakkaya-pakodi', name: 'Chenakkaya Pakodi', image: null, isPlaceholder: true },
+  { id: 'chilakalu', name: 'Chilakalu', image: null, isPlaceholder: true },
+  { id: 'pedda-chilakalu', name: 'Pedda Chilakalu', image: null, isPlaceholder: true },
+  { id: 'veyinchina-pachipappu', name: 'Veyinchina Pachipappu', image: null, isPlaceholder: true },
+  { id: 'tea-biscuits', name: 'Tea Biscuits', image: null, isPlaceholder: true },
+  { id: 'osmania-biscuits', name: 'Osmania Biscuits', image: '/images/menu/osmania-biscuits.jpg', isPlaceholder: false },
+  { id: 'white-cake-bread', name: 'White Cake Bread', image: '/images/menu/white-cake-bread.jpg', isPlaceholder: false },
+  { id: 'yellow-cake-with-cherries', name: 'Yellow Cake with Cherries', image: '/images/menu/yellow-cake-with-cherries.jpg', isPlaceholder: false },
 ];

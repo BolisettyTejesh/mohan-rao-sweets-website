@@ -1,4 +1,5 @@
 import { useLanguage } from './i18n/LanguageContext';
+import { WelcomeOverlay } from './components/WelcomeOverlay';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { About } from './components/About';
@@ -7,6 +8,7 @@ import { WhyChooseUs } from './components/WhyChooseUs';
 import { Occasions } from './components/Occasions';
 import { Location } from './components/Location';
 import { Contact } from './components/Contact';
+import { ThankYou } from './components/ThankYou';
 import { Footer } from './components/Footer';
 import { MobileCallBar } from './components/MobileCallBar';
 
@@ -22,6 +24,7 @@ export default function App() {
         {t.accessibility.skipToContent}
       </a>
 
+      <WelcomeOverlay />
       <Navbar />
 
       <main
@@ -37,6 +40,7 @@ export default function App() {
         <Occasions />
         <Location />
         <Contact />
+        <ThankYou />
       </main>
 
       <Footer />

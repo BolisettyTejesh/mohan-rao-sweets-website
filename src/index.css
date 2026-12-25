@@ -81,10 +81,119 @@
   }
 }
 
+/* Welcome Namaste, floating petals, and refined menu reveal motion */
+@keyframes petalDrift {
+  0% {
+    transform: translate3d(0, -18px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.78;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(var(--petal-drift, 28px), 108vh, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes petalFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(8px, -12px, 0) rotate(18deg);
+  }
+}
+
+@keyframes namasteRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.92);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes haloPulse {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+@keyframes fadeUpSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-petal-drift {
+  animation: petalDrift linear infinite;
+}
+
+.animate-petal-float {
+  animation: petalFloatGentle 6s ease-in-out infinite;
+}
+
+.animate-namaste-rise {
+  animation: namasteRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-halo-pulse {
+  animation: haloPulse 3.2s ease-in-out infinite;
+}
+
+.animate-fade-up-soft {
+  animation: fadeUpSoft 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Product card staggered reveal */
+.menu-card-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.menu-card-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.menu-card-reveal.is-visible:hover {
+  transform: translate3d(0, -4px, 0);
+}
+
 /* Subtle, refined CSS transitions respecting reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .menu-card-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   *, *::before, *::after {

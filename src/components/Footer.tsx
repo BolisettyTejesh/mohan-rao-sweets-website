@@ -4,7 +4,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { BrandEmblem } from './BrandEmblem';
 
 export function Footer() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
 
   const navLinks = [
     { label: t.nav.home, href: '#home' },
@@ -33,15 +33,22 @@ export function Footer() {
                   {BUSINESS.name}
                 </span>
                 <span
-                  className={`mt-1 block font-medium text-gold-soft ${
-                    language === 'te' ? 'text-[11px] tracking-wide' : 'text-[10px] tracking-[0.22em] uppercase'
-                  }`}
+                  className="mt-1 block text-xs font-medium tracking-wide text-gold-soft"
+                  style={{ fontFamily: 'var(--font-telugu)' }}
+                  lang="te"
                 >
-                  {t.brand.cityLabel}
+                  మిఠాయి కొట్టు
                 </span>
               </div>
             </a>
-            <p className="mt-5 max-w-xs text-sm leading-relaxed text-cream/80">
+            <p
+              className="mt-3 text-sm font-medium text-gold-soft/95"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+              lang="te"
+            >
+              ప్రతి మిఠాయిలో ఆనందం
+            </p>
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/80">
               {t.footer.description}
             </p>
           </div>

@@ -44,7 +44,15 @@ export function Hero() {
             </span>
           </h1>
 
-          <GoldDivider align="left" className="my-6" />
+          <p
+            className="mt-4 text-sm font-semibold tracking-wide text-gold-dark sm:text-base"
+            style={{ fontFamily: 'var(--font-telugu)' }}
+            lang="te"
+          >
+            ప్రతి మిఠాయిలో ఆనందం
+          </p>
+
+          <GoldDivider align="left" className="my-5" />
 
           <p className="max-w-xl text-base leading-relaxed text-cocoa-muted sm:text-lg">
             {t.hero.supportingText}

@@ -17,12 +17,24 @@ export interface TranslationSchema {
   };
   brand: {
     cityLabel: string;
+    teluguSubtitle: string;
+    tagline: string;
     locationShort: string;
     addressLine1: string;
     addressLine2: string;
     hoursLabel: string;
     hoursTime: string;
     hoursFull: string;
+  };
+  welcome: {
+    greeting: string;
+    skip: string;
+    namasteAlt: string;
+  };
+  thankYou: {
+    exploreAgain: string;
+    enquireNow: string;
+    whatsappCta: string;
   };
   nav: {
     home: string;
@@ -185,12 +197,24 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
     },
     brand: {
       cityLabel: 'Repalle',
+      teluguSubtitle: 'మిఠాయి కొట్టు',
+      tagline: 'ప్రతి మిఠాయిలో ఆనందం',
       locationShort: 'Beside Akshaya Hotel, Repalle',
       addressLine1: 'Beside Akshaya Hotel',
       addressLine2: 'Repalle, Andhra Pradesh, India',
       hoursLabel: 'Every day',
       hoursTime: '8:00 AM – 10:30 PM',
       hoursFull: 'Every day: 8:00 AM – 10:30 PM',
+    },
+    welcome: {
+      greeting: 'నమస్కారం! మోహన్ రావు స్వీట్స్‌కు స్వాగతం',
+      skip: 'Skip',
+      namasteAlt: 'Hands joined together in a warm Namaste greeting',
+    },
+    thankYou: {
+      exploreAgain: 'Explore Sweets Again',
+      enquireNow: 'Enquire / Order Now',
+      whatsappCta: 'WhatsApp Enquiry',
     },
     nav: {
       home: 'Home',
@@ -281,6 +305,29 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         chandamama: 'Chandamama',
         'lavu-posa': 'Lavu Posa',
         'sana-posa': 'Sana Posa',
+        vennundalu: 'Vennundalu',
+        kapparundalu: 'Kapparundalu',
+        nuvvulundalu: 'Nuvvulundalu',
+        'panchadara-mithayi': 'Panchadara Mithayi',
+        'bellam-mithayi': 'Bellam Mithayi',
+        'maramarala-undalu': 'Maramarala Undalu',
+        bobbatlu: 'Bobbatlu',
+        'khajura-pandu': 'Khajura Pandu',
+        jangri: 'Jangri',
+        'potato-chips': 'Potato Chips',
+        'corn-chips': 'Corn Chips',
+        'aaku-pakodi': 'Aaku Pakodi',
+        'chakka-pakodi': 'Chakka Pakodi',
+        'minapindi-chakralu': 'Minapindi Chakralu',
+        'chinna-chakralu': 'Chinna Chakralu',
+        'chenakkaya-pakodi': 'Chenakkaya Pakodi',
+        chilakalu: 'Chilakalu',
+        'pedda-chilakalu': 'Pedda Chilakalu',
+        'veyinchina-pachipappu': 'Veyinchina Pachipappu',
+        'tea-biscuits': 'Tea Biscuits',
+        'osmania-biscuits': 'Osmania Biscuits',
+        'white-cake-bread': 'White Cake Bread',
+        'yellow-cake-with-cherries': 'Yellow Cake with Cherries',
       },
       categories: {
         traditional: {
@@ -424,12 +471,24 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
     },
     brand: {
       cityLabel: 'రేపల్లె',
+      teluguSubtitle: 'మిఠాయి కొట్టు',
+      tagline: 'ప్రతి మిఠాయిలో ఆనందం',
       locationShort: 'అక్షయ హోటల్ పక్కన, రేపల్లె',
       addressLine1: 'అక్షయ హోటల్ పక్కన',
       addressLine2: 'రేపల్లె, ఆంధ్రప్రదేశ్, భారతదేశం',
       hoursLabel: 'ప్రతి రోజు',
       hoursTime: 'ఉదయం 8:00 – రాత్రి 10:30',
       hoursFull: 'ప్రతి రోజు: ఉదయం 8:00 – రాత్రి 10:30',
+    },
+    welcome: {
+      greeting: 'నమస్కారం! మోహన్ రావు స్వీట్స్‌కు స్వాగతం',
+      skip: 'దాటవేయి',
+      namasteAlt: 'నమస్కారం చేస్తున్న చేతుల చిత్రం',
+    },
+    thankYou: {
+      exploreAgain: 'మళ్ళీ మిఠాయిలు చూడండి',
+      enquireNow: 'కాల్ / ఆర్డర్ విచారణ',
+      whatsappCta: 'వాట్సాప్ విచారణ',
     },
     nav: {
       home: 'హోమ్',
@@ -519,6 +578,29 @@ export const TRANSLATIONS: Record<Language, TranslationSchema> = {
         chandamama: 'చందమామ',
         'lavu-posa': 'లావు పూస',
         'sana-posa': 'సన్న పూస',
+        vennundalu: 'వెన్నుండలు',
+        kapparundalu: 'కప్పారుండలు',
+        nuvvulundalu: 'నువ్వులుండలు',
+        'panchadara-mithayi': 'పంచదార మిఠాయి',
+        'bellam-mithayi': 'బెల్లం మిఠాయి',
+        'maramarala-undalu': 'మరమరాల ఉండలు',
+        bobbatlu: 'బొబ్బట్లు',
+        'khajura-pandu': 'ఖర్జూర పండు',
+        jangri: 'జాంగ్రీ',
+        'potato-chips': 'పొటాటో చిప్స్',
+        'corn-chips': 'కార్న్ చిప్స్',
+        'aaku-pakodi': 'ఆకు పకోడీ',
+        'chakka-pakodi': 'చెక్క పకోడీ',
+        'minapindi-chakralu': 'మినపిండి చక్రాలు',
+        'chinna-chakralu': 'చిన్న చక్రాలు',
+        'chenakkaya-pakodi': 'చెనక్కాయ పకోడీ',
+        chilakalu: 'చిలకలు',
+        'pedda-chilakalu': 'పెద్ద చిలకలు',
+        'veyinchina-pachipappu': 'వేయించిన పచ్చిపప్పు',
+        'tea-biscuits': 'టీ బిస్కెట్లు',
+        'osmania-biscuits': 'ఉస్మానియా బిస్కెట్లు',
+        'white-cake-bread': 'వైట్ కేక్ బ్రెడ్',
+        'yellow-cake-with-cherries': 'ఎల్లో కేక్ విత్ చెర్రీస్',
       },
       categories: {
         traditional: {

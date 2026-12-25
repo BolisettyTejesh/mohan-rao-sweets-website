@@ -6,7 +6,7 @@ import { BrandEmblem } from './BrandEmblem';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
 export function Navbar() {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -62,11 +62,11 @@ export function Navbar() {
               {BUSINESS.name}
             </span>
             <span
-              className={`mt-0.5 block font-medium text-gold-dark ${
-                language === 'te' ? 'text-[11px] tracking-wide' : 'text-[10px] tracking-[0.22em] uppercase'
-              }`}
+              className="mt-0.5 block text-[11px] font-medium tracking-wide text-gold-dark"
+              style={{ fontFamily: 'var(--font-telugu)' }}
+              lang="te"
             >
-              {t.brand.cityLabel}
+              మిఠాయి కొట్టు
             </span>
           </div>
         </a>
