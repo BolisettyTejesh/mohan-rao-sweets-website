@@ -139,13 +139,14 @@ export function Footer() {
             >
               {t.phase2.myOrderNav}
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/admin')}
+            <a
+              href="/admin"
+              target="_blank"
+              rel="noopener noreferrer"
               className="cursor-pointer underline decoration-gold-soft/50 underline-offset-4 hover:text-gold-soft"
             >
               Admin
-            </button>
+            </a>
           </div>
         </div>
       </div>

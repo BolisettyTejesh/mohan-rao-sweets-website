@@ -23,16 +23,20 @@ import {
 } from './mappers.js';
 import {
   getSupabaseRestConfig,
+  type ProductPatchInput,
   sbAdminListAllOrders,
   sbAdminUpdateOrder,
   sbAdminUpdatePaymentSettings,
   sbAdminUpdatePickupSettings,
   sbCleanupExpiredCompletedOrders,
   sbCreateOrder,
+  sbCreateProduct,
+  sbDeleteProduct,
   sbGetCatalog,
   sbGetOrderForCustomer,
   sbSubmitUpiReference,
   sbUpdateProduct,
+  sbUploadProductImage,
 } from './supabaseRest.js';
 
 export class DbNotConfiguredError extends Error {
@@ -137,15 +141,33 @@ async function ensurePgSchemaAndSeed(sql: ReturnType<typeof neon>): Promise<void
         CREATE TABLE IF NOT EXISTS products (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,
+          description TEXT,
           image TEXT,
           is_placeholder BOOLEAN NOT NULL DEFAULT FALSE,
           price_per_kg NUMERIC(10, 2),
+          price_250g NUMERIC(10, 2),
+          original_price_250g NUMERIC(10, 2),
+          price_500g NUMERIC(10, 2),
+          original_price_500g NUMERIC(10, 2),
+          price_1kg NUMERIC(10, 2),
+          original_price_1kg NUMERIC(10, 2),
           is_price_configured BOOLEAN NOT NULL DEFAULT FALSE,
           is_available BOOLEAN NOT NULL DEFAULT TRUE,
+          is_archived BOOLEAN NOT NULL DEFAULT FALSE,
           sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS description TEXT`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_250g NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS original_price_250g NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_500g NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS original_price_500g NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_1kg NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS original_price_1kg NUMERIC(10, 2)`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
       await sql`
         CREATE TABLE IF NOT EXISTS pickup_settings (
           id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -267,7 +289,9 @@ export async function dbGetCatalog(): Promise<{
   if (!sql) {
     const store = readLocalStore();
     return {
-      products: [...store.products].sort((a, b) => a.sortOrder - b.sortOrder),
+      products: [...store.products]
+        .filter((p) => !p.isArchived)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
       pickupSettings: store.pickupSettings,
       paymentSettings: store.paymentSettings,
       storageMode: 'local-json',
@@ -275,7 +299,9 @@ export async function dbGetCatalog(): Promise<{
   }
 
   await ensurePgSchemaAndSeed(sql);
-  const productRows = (await sql`SELECT * FROM products ORDER BY sort_order ASC, name ASC`) as Record<string, unknown>[];
+  const productRows = (await sql`
+    SELECT * FROM products WHERE COALESCE(is_archived, FALSE) = FALSE ORDER BY sort_order ASC, name ASC
+  `) as Record<string, unknown>[];
   const pickupRows = (await sql`SELECT * FROM pickup_settings WHERE id = 1`) as Record<string, unknown>[];
   const paymentRows = (await sql`SELECT * FROM payment_settings WHERE id = 1`) as Record<string, unknown>[];
 
@@ -307,14 +333,76 @@ export async function dbGetCatalog(): Promise<{
   };
 }
 
-export async function dbUpdateProduct(input: {
-  id: string;
-  name?: string;
-  image?: string | null;
-  pricePerKg?: number | null;
-  isPriceConfigured?: boolean;
-  isAvailable?: boolean;
-}): Promise<CatalogProduct | null> {
+export async function dbCreateProduct(
+  input: Omit<ProductPatchInput, 'id'> & { name: string }
+): Promise<CatalogProduct> {
+  const baseSlug = input.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'sweet';
+  const id = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbCreateProduct(sb, { ...input, id });
+
+  const price1kg = input.price1kg ?? input.pricePerKg ?? null;
+  const hasAnyPrice = Boolean(
+    (price1kg && price1kg > 0) ||
+      (input.price500g && input.price500g > 0) ||
+      (input.price250g && input.price250g > 0)
+  );
+  const nowIso = new Date().toISOString();
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    const maxSort = store.products.reduce((m, p) => Math.max(m, p.sortOrder), 0);
+    const created: CatalogProduct = {
+      id,
+      name: input.name.trim(),
+      description: input.description?.trim() || null,
+      image: input.image || null,
+      isPlaceholder: !input.image,
+      pricePerKg: price1kg,
+      price250g: input.price250g ?? null,
+      originalPrice250g: input.originalPrice250g ?? null,
+      price500g: input.price500g ?? null,
+      originalPrice500g: input.originalPrice500g ?? null,
+      price1kg,
+      originalPrice1kg: input.originalPrice1kg ?? null,
+      isPriceConfigured: input.isPriceConfigured ?? hasAnyPrice,
+      isAvailable: input.isAvailable ?? true,
+      isArchived: false,
+      sortOrder: maxSort + 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    store.products.push(created);
+    writeLocalStore(store);
+    return created;
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  const sortRows = (await sql`SELECT COALESCE(MAX(sort_order), 0) AS m FROM products`) as Array<{ m: number }>;
+  const nextSort = Number(sortRows[0]?.m ?? 0) + 1;
+  const inserted = (await sql`
+    INSERT INTO products (
+      id, name, description, image, is_placeholder,
+      price_per_kg, price_250g, original_price_250g,
+      price_500g, original_price_500g, price_1kg, original_price_1kg,
+      is_price_configured, is_available, is_archived, sort_order
+    ) VALUES (
+      ${id}, ${input.name.trim()}, ${input.description?.trim() || null}, ${input.image || null}, ${!input.image},
+      ${price1kg}, ${input.price250g ?? null}, ${input.originalPrice250g ?? null},
+      ${input.price500g ?? null}, ${input.originalPrice500g ?? null}, ${price1kg}, ${input.originalPrice1kg ?? null},
+      ${input.isPriceConfigured ?? hasAnyPrice}, ${input.isAvailable ?? true}, FALSE, ${nextSort}
+    )
+    RETURNING *
+  `) as Record<string, unknown>[];
+  return mapPgProduct(inserted[0]);
+}
+
+export async function dbUpdateProduct(input: ProductPatchInput): Promise<CatalogProduct | null> {
   const sb = getSupabaseRestConfig();
   if (sb) return sbUpdateProduct(sb, input);
 
@@ -324,18 +412,44 @@ export async function dbUpdateProduct(input: {
     const target = store.products.find((p) => p.id === input.id);
     if (!target) return null;
     if (input.name !== undefined) target.name = input.name.trim();
+    if (input.description !== undefined) target.description = input.description?.trim() || null;
     if (input.image !== undefined) {
       target.image = input.image;
       target.isPlaceholder = !input.image;
     }
-    if (input.pricePerKg !== undefined) {
+    if (input.price250g !== undefined) target.price250g = input.price250g;
+    if (input.originalPrice250g !== undefined) target.originalPrice250g = input.originalPrice250g;
+    if (input.price500g !== undefined) target.price500g = input.price500g;
+    if (input.originalPrice500g !== undefined) target.originalPrice500g = input.originalPrice500g;
+    if (input.price1kg !== undefined) {
+      target.price1kg = input.price1kg;
+      target.pricePerKg = input.price1kg;
+    } else if (input.pricePerKg !== undefined) {
       target.pricePerKg = input.pricePerKg;
-      target.isPriceConfigured = Boolean(input.pricePerKg !== null && input.pricePerKg > 0);
+      target.price1kg = input.pricePerKg;
     }
-    if (input.isPriceConfigured !== undefined) {
-      target.isPriceConfigured = input.isPriceConfigured;
-      if (!input.isPriceConfigured) target.pricePerKg = null;
+    if (input.originalPrice1kg !== undefined) target.originalPrice1kg = input.originalPrice1kg;
+
+    if (input.isPriceConfigured === false) {
+      target.pricePerKg = null;
+      target.price250g = null;
+      target.originalPrice250g = null;
+      target.price500g = null;
+      target.originalPrice500g = null;
+      target.price1kg = null;
+      target.originalPrice1kg = null;
+      target.isPriceConfigured = false;
+    } else {
+      const hasAny = Boolean(
+        (target.price1kg && target.price1kg > 0) ||
+          (target.pricePerKg && target.pricePerKg > 0) ||
+          (target.price500g && target.price500g > 0) ||
+          (target.price250g && target.price250g > 0)
+      );
+      target.isPriceConfigured =
+        input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAny : hasAny;
     }
+
     if (input.isAvailable !== undefined) target.isAvailable = input.isAvailable;
     target.updatedAt = new Date().toISOString();
     writeLocalStore(store);
@@ -348,24 +462,57 @@ export async function dbUpdateProduct(input: {
   const cur = mapPgProduct(existing[0]);
 
   const nextName = input.name !== undefined ? input.name.trim() : cur.name;
+  const nextDescription =
+    input.description !== undefined ? input.description?.trim() || null : (cur.description ?? null);
   const nextImage = input.image !== undefined ? input.image : cur.image;
   const nextPlaceholder = input.image !== undefined ? !input.image : cur.isPlaceholder;
-  let nextPrice = input.pricePerKg !== undefined ? input.pricePerKg : cur.pricePerKg;
-  let nextConfigured =
-    input.isPriceConfigured !== undefined
-      ? input.isPriceConfigured
+
+  let nextPrice250g = input.price250g !== undefined ? input.price250g : (cur.price250g ?? null);
+  let nextOrig250g =
+    input.originalPrice250g !== undefined ? input.originalPrice250g : (cur.originalPrice250g ?? null);
+  let nextPrice500g = input.price500g !== undefined ? input.price500g : (cur.price500g ?? null);
+  let nextOrig500g =
+    input.originalPrice500g !== undefined ? input.originalPrice500g : (cur.originalPrice500g ?? null);
+  let nextPrice1kg =
+    input.price1kg !== undefined
+      ? input.price1kg
       : input.pricePerKg !== undefined
-        ? Boolean(input.pricePerKg !== null && input.pricePerKg > 0)
-        : cur.isPriceConfigured;
-  if (!nextConfigured) nextPrice = null;
+        ? input.pricePerKg
+        : (cur.price1kg ?? cur.pricePerKg ?? null);
+  let nextOrig1kg =
+    input.originalPrice1kg !== undefined ? input.originalPrice1kg : (cur.originalPrice1kg ?? null);
+
+  if (input.isPriceConfigured === false) {
+    nextPrice250g = null;
+    nextOrig250g = null;
+    nextPrice500g = null;
+    nextOrig500g = null;
+    nextPrice1kg = null;
+    nextOrig1kg = null;
+  }
+
+  const hasAny = Boolean(
+    (nextPrice1kg && nextPrice1kg > 0) ||
+      (nextPrice500g && nextPrice500g > 0) ||
+      (nextPrice250g && nextPrice250g > 0)
+  );
+  const nextConfigured =
+    input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAny : hasAny;
   const nextAvailable = input.isAvailable !== undefined ? input.isAvailable : cur.isAvailable;
 
   const updated = (await sql`
     UPDATE products
     SET name = ${nextName},
+        description = ${nextDescription},
         image = ${nextImage},
         is_placeholder = ${nextPlaceholder},
-        price_per_kg = ${nextPrice},
+        price_per_kg = ${nextPrice1kg},
+        price_250g = ${nextPrice250g},
+        original_price_250g = ${nextOrig250g},
+        price_500g = ${nextPrice500g},
+        original_price_500g = ${nextOrig500g},
+        price_1kg = ${nextPrice1kg},
+        original_price_1kg = ${nextOrig1kg},
         is_price_configured = ${nextConfigured},
         is_available = ${nextAvailable},
         updated_at = NOW()
@@ -374,6 +521,79 @@ export async function dbUpdateProduct(input: {
   `) as Record<string, unknown>[];
 
   return mapPgProduct(updated[0]);
+}
+
+export async function dbDeleteProduct(
+  id: string
+): Promise<{ action: 'deleted' | 'archived' } | null> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbDeleteProduct(sb, id);
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    const idx = store.products.findIndex((p) => p.id === id);
+    if (idx === -1) return null;
+    const hasOrders = store.orders.some((o) => o.items.some((it) => it.productId === id));
+    if (hasOrders) {
+      store.products[idx].isArchived = true;
+      store.products[idx].isAvailable = false;
+      store.products[idx].updatedAt = new Date().toISOString();
+      writeLocalStore(store);
+      return { action: 'archived' };
+    }
+    store.products.splice(idx, 1);
+    writeLocalStore(store);
+    return { action: 'deleted' };
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  const existing = (await sql`SELECT id FROM products WHERE id = ${id}`) as Record<string, unknown>[];
+  if (existing.length === 0) return null;
+  const refs = (await sql`SELECT id FROM order_items WHERE product_id = ${id} LIMIT 1`) as Record<string, unknown>[];
+  if (refs.length > 0) {
+    await sql`UPDATE products SET is_archived = TRUE, is_available = FALSE, updated_at = NOW() WHERE id = ${id}`;
+    return { action: 'archived' };
+  }
+  await sql`DELETE FROM products WHERE id = ${id}`;
+  return { action: 'deleted' };
+}
+
+export async function dbUploadProductImage(params: {
+  filename: string;
+  contentType: string;
+  base64Data: string;
+}): Promise<string> {
+  const ext =
+    params.contentType === 'image/png'
+      ? 'png'
+      : params.contentType === 'image/webp'
+        ? 'webp'
+        : 'jpg';
+  const safeBase = params.filename
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'product';
+  const objectPath = `${safeBase}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+  const bytes = Buffer.from(params.base64Data, 'base64');
+
+  const sb = getSupabaseRestConfig();
+  if (sb) {
+    return sbUploadProductImage(sb, {
+      objectPath,
+      contentType: params.contentType,
+      bytes,
+    });
+  }
+
+  if (process.env.VERCEL === '1') {
+    throw new DbNotConfiguredError();
+  }
+
+  // Local non-Vercel dev fallback
+  return `data:${params.contentType};base64,${params.base64Data}`;
 }
 
 export async function dbCreateOrder(params: {

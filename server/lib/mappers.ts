@@ -16,19 +16,45 @@ export const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
   gatewayProvider: 'none',
 };
 
+function toNumOrNull(val: unknown): number | null {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
+}
+
 export function mapPgProduct(row: Record<string, unknown>): CatalogProduct {
+  const pricePerKg = toNumOrNull(row.price_per_kg);
+  const price250g = toNumOrNull(row.price_250g);
+  const originalPrice250g = toNumOrNull(row.original_price_250g);
+  const price500g = toNumOrNull(row.price_500g);
+  const originalPrice500g = toNumOrNull(row.original_price_500g);
+  const price1kg = toNumOrNull(row.price_1kg) ?? pricePerKg;
+  const originalPrice1kg = toNumOrNull(row.original_price_1kg);
+  const hasAnyPrice = Boolean(
+    (price1kg && price1kg > 0) ||
+      (pricePerKg && pricePerKg > 0) ||
+      (price500g && price500g > 0) ||
+      (price250g && price250g > 0)
+  );
+
   return {
     id: String(row.id),
     name: String(row.name),
+    description: row.description ? String(row.description) : null,
     image: row.image ? String(row.image) : null,
     isPlaceholder: Boolean(row.is_placeholder),
-    pricePerKg:
-      row.price_per_kg !== null && row.price_per_kg !== undefined
-        ? Number(row.price_per_kg)
-        : null,
-    isPriceConfigured: Boolean(row.is_price_configured),
+    pricePerKg: price1kg ?? pricePerKg,
+    price250g,
+    originalPrice250g,
+    price500g,
+    originalPrice500g,
+    price1kg,
+    originalPrice1kg,
+    isPriceConfigured: Boolean(row.is_price_configured) || hasAnyPrice,
     isAvailable: Boolean(row.is_available),
+    isArchived: Boolean(row.is_archived),
     sortOrder: Number(row.sort_order ?? 0),
+    createdAt: row.created_at ? new Date(String(row.created_at)).toISOString() : undefined,
     updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : undefined,
   };
 }

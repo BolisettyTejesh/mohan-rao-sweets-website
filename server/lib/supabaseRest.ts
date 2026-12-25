@@ -72,7 +72,10 @@ export async function sbGetCatalog(cfg: SupabaseRestConfig): Promise<{
   storageMode: 'postgres';
 }> {
   const [productRows, pickupRows, paymentRows] = await Promise.all([
-    sbFetch<Record<string, unknown>[]>(cfg, 'products?select=*&order=sort_order.asc,name.asc'),
+    sbFetch<Record<string, unknown>[]>(
+      cfg,
+      'products?is_archived=eq.false&select=*&order=sort_order.asc,name.asc'
+    ),
     sbFetch<Record<string, unknown>[]>(cfg, 'pickup_settings?id=eq.1&select=*'),
     sbFetch<Record<string, unknown>[]>(cfg, 'payment_settings?id=eq.1&select=*'),
   ]);
@@ -105,16 +108,69 @@ export async function sbGetCatalog(cfg: SupabaseRestConfig): Promise<{
   };
 }
 
+export interface ProductPatchInput {
+  id: string;
+  name?: string;
+  description?: string | null;
+  image?: string | null;
+  pricePerKg?: number | null;
+  price250g?: number | null;
+  originalPrice250g?: number | null;
+  price500g?: number | null;
+  originalPrice500g?: number | null;
+  price1kg?: number | null;
+  originalPrice1kg?: number | null;
+  isPriceConfigured?: boolean;
+  isAvailable?: boolean;
+}
+
+export async function sbCreateProduct(
+  cfg: SupabaseRestConfig,
+  input: Omit<ProductPatchInput, 'id'> & { id: string; name: string }
+): Promise<CatalogProduct> {
+  const existing = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    'products?select=sort_order&order=sort_order.desc&limit=1'
+  );
+  const nextSort = existing[0] ? Number(existing[0].sort_order ?? 0) + 1 : 50;
+  const price1kg = input.price1kg ?? input.pricePerKg ?? null;
+  const hasAnyPrice = Boolean(
+    (price1kg && price1kg > 0) ||
+      (input.price500g && input.price500g > 0) ||
+      (input.price250g && input.price250g > 0)
+  );
+  const nowIso = new Date().toISOString();
+
+  const inserted = await sbFetch<Record<string, unknown>[]>(cfg, 'products', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({
+      id: input.id,
+      name: input.name.trim(),
+      description: input.description?.trim() || null,
+      image: input.image || null,
+      is_placeholder: !input.image,
+      price_per_kg: price1kg,
+      price_250g: input.price250g ?? null,
+      original_price_250g: input.originalPrice250g ?? null,
+      price_500g: input.price500g ?? null,
+      original_price_500g: input.originalPrice500g ?? null,
+      price_1kg: price1kg,
+      original_price_1kg: input.originalPrice1kg ?? null,
+      is_price_configured: input.isPriceConfigured ?? hasAnyPrice,
+      is_available: input.isAvailable ?? true,
+      is_archived: false,
+      sort_order: nextSort,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }),
+  });
+  return mapPgProduct(inserted[0]);
+}
+
 export async function sbUpdateProduct(
   cfg: SupabaseRestConfig,
-  input: {
-    id: string;
-    name?: string;
-    image?: string | null;
-    pricePerKg?: number | null;
-    isPriceConfigured?: boolean;
-    isAvailable?: boolean;
-  }
+  input: ProductPatchInput
 ): Promise<CatalogProduct | null> {
   const existing = await sbFetch<Record<string, unknown>[]>(
     cfg,
@@ -124,16 +180,42 @@ export async function sbUpdateProduct(
   const cur = mapPgProduct(existing[0]);
 
   const nextName = input.name !== undefined ? input.name.trim() : cur.name;
+  const nextDescription =
+    input.description !== undefined ? input.description?.trim() || null : (cur.description ?? null);
   const nextImage = input.image !== undefined ? input.image : cur.image;
   const nextPlaceholder = input.image !== undefined ? !input.image : cur.isPlaceholder;
-  let nextPrice = input.pricePerKg !== undefined ? input.pricePerKg : cur.pricePerKg;
-  const nextConfigured =
-    input.isPriceConfigured !== undefined
-      ? input.isPriceConfigured
+
+  let nextPrice250g = input.price250g !== undefined ? input.price250g : (cur.price250g ?? null);
+  let nextOrig250g =
+    input.originalPrice250g !== undefined ? input.originalPrice250g : (cur.originalPrice250g ?? null);
+  let nextPrice500g = input.price500g !== undefined ? input.price500g : (cur.price500g ?? null);
+  let nextOrig500g =
+    input.originalPrice500g !== undefined ? input.originalPrice500g : (cur.originalPrice500g ?? null);
+  let nextPrice1kg =
+    input.price1kg !== undefined
+      ? input.price1kg
       : input.pricePerKg !== undefined
-        ? Boolean(input.pricePerKg !== null && input.pricePerKg > 0)
-        : cur.isPriceConfigured;
-  if (!nextConfigured) nextPrice = null;
+        ? input.pricePerKg
+        : (cur.price1kg ?? cur.pricePerKg ?? null);
+  let nextOrig1kg =
+    input.originalPrice1kg !== undefined ? input.originalPrice1kg : (cur.originalPrice1kg ?? null);
+
+  if (input.isPriceConfigured === false) {
+    nextPrice250g = null;
+    nextOrig250g = null;
+    nextPrice500g = null;
+    nextOrig500g = null;
+    nextPrice1kg = null;
+    nextOrig1kg = null;
+  }
+
+  const hasAnyPrice = Boolean(
+    (nextPrice1kg && nextPrice1kg > 0) ||
+      (nextPrice500g && nextPrice500g > 0) ||
+      (nextPrice250g && nextPrice250g > 0)
+  );
+  const nextConfigured =
+    input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAnyPrice : hasAnyPrice;
   const nextAvailable = input.isAvailable !== undefined ? input.isAvailable : cur.isAvailable;
 
   const updated = await sbFetch<Record<string, unknown>[]>(
@@ -144,9 +226,16 @@ export async function sbUpdateProduct(
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         name: nextName,
+        description: nextDescription,
         image: nextImage,
         is_placeholder: nextPlaceholder,
-        price_per_kg: nextPrice,
+        price_per_kg: nextPrice1kg,
+        price_250g: nextPrice250g,
+        original_price_250g: nextOrig250g,
+        price_500g: nextPrice500g,
+        original_price_500g: nextOrig500g,
+        price_1kg: nextPrice1kg,
+        original_price_1kg: nextOrig1kg,
         is_price_configured: nextConfigured,
         is_available: nextAvailable,
         updated_at: new Date().toISOString(),
@@ -154,6 +243,64 @@ export async function sbUpdateProduct(
     }
   );
   return updated[0] ? mapPgProduct(updated[0]) : null;
+}
+
+export async function sbDeleteProduct(
+  cfg: SupabaseRestConfig,
+  id: string
+): Promise<{ action: 'deleted' | 'archived' } | null> {
+  const existing = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    `products?id=eq.${encodeURIComponent(id)}&select=id`
+  );
+  if (existing.length === 0) return null;
+
+  const refs = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    `order_items?product_id=eq.${encodeURIComponent(id)}&select=id&limit=1`
+  );
+  if (refs.length > 0) {
+    await sbFetch<unknown>(cfg, `products?id=eq.${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        is_archived: true,
+        is_available: false,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    return { action: 'archived' };
+  }
+
+  await sbFetch<unknown>(cfg, `products?id=eq.${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+  return { action: 'deleted' };
+}
+
+export async function sbUploadProductImage(
+  cfg: SupabaseRestConfig,
+  params: { objectPath: string; contentType: string; bytes: Uint8Array }
+): Promise<string> {
+  const res = await fetch(
+    `${cfg.url}/storage/v1/object/product-images/${params.objectPath}`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: cfg.serviceKey,
+        Authorization: `Bearer ${cfg.serviceKey}`,
+        'Content-Type': params.contentType,
+        'x-upsert': 'true',
+      },
+      body: Buffer.from(params.bytes),
+    }
+  );
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Supabase Storage upload failed (${res.status}): ${text || res.statusText}`);
+  }
+  return `${cfg.url}/storage/v1/object/public/product-images/${params.objectPath}`;
 }
 
 export async function sbCreateOrder(

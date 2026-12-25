@@ -31,13 +31,22 @@ export type WeightUnit = 'g' | 'kg';
 export interface CatalogProduct {
   id: string;
   name: string;
+  description?: string | null;
   image: string | null;
   isPlaceholder: boolean;
-  /** Numeric INR price per kg when configured by owner; null when unconfigured (displays ₹XXXX / kg). */
+  /** Legacy/1kg selling price in INR; null when unconfigured (displays ₹XXXX / kg). */
   pricePerKg: number | null;
+  price250g?: number | null;
+  originalPrice250g?: number | null;
+  price500g?: number | null;
+  originalPrice500g?: number | null;
+  price1kg?: number | null;
+  originalPrice1kg?: number | null;
   isPriceConfigured: boolean;
   isAvailable: boolean;
+  isArchived?: boolean;
   sortOrder: number;
+  createdAt?: string;
   updatedAt?: string;
 }
 

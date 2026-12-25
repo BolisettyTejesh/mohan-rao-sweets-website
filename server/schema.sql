@@ -3,12 +3,21 @@
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
+  description TEXT,
   image TEXT,
   is_placeholder BOOLEAN NOT NULL DEFAULT FALSE,
   price_per_kg NUMERIC(10, 2),
+  price_250g NUMERIC(10, 2),
+  original_price_250g NUMERIC(10, 2),
+  price_500g NUMERIC(10, 2),
+  original_price_500g NUMERIC(10, 2),
+  price_1kg NUMERIC(10, 2),
+  original_price_1kg NUMERIC(10, 2),
   is_price_configured BOOLEAN NOT NULL DEFAULT FALSE,
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  is_archived BOOLEAN NOT NULL DEFAULT FALSE,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

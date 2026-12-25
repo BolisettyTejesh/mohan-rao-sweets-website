@@ -36,21 +36,123 @@ export function formatInr(amount: number): string {
   })}`;
 }
 
-export function formatPricePerKg(product: Pick<CatalogProduct, 'isPriceConfigured' | 'pricePerKg'>): string {
-  if (!product.isPriceConfigured || product.pricePerKg === null || product.pricePerKg <= 0) {
+export function computeDiscountPercent(
+  originalPrice: number | null | undefined,
+  sellingPrice: number | null | undefined
+): number {
+  if (
+    originalPrice === null ||
+    originalPrice === undefined ||
+    sellingPrice === null ||
+    sellingPrice === undefined ||
+    originalPrice <= 0 ||
+    sellingPrice <= 0 ||
+    sellingPrice >= originalPrice
+  ) {
+    return 0;
+  }
+  return Math.round(((originalPrice - sellingPrice) / originalPrice) * 100);
+}
+
+export function getEffective1KgPrice(
+  product: Pick<CatalogProduct, 'pricePerKg' | 'price1kg' | 'price500g' | 'price250g'>
+): number | null {
+  if (product.price1kg && product.price1kg > 0) return product.price1kg;
+  if (product.pricePerKg && product.pricePerKg > 0) return product.pricePerKg;
+  if (product.price500g && product.price500g > 0) return Math.round(product.price500g * 2 * 100) / 100;
+  if (product.price250g && product.price250g > 0) return Math.round(product.price250g * 4 * 100) / 100;
+  return null;
+}
+
+export function getWeightPricing(
+  product: Pick<
+    CatalogProduct,
+    | 'isPriceConfigured'
+    | 'pricePerKg'
+    | 'price250g'
+    | 'originalPrice250g'
+    | 'price500g'
+    | 'originalPrice500g'
+    | 'price1kg'
+    | 'originalPrice1kg'
+  >,
+  grams: number
+): {
+  sellingPrice: number | null;
+  originalPrice: number | null;
+  discountPercent: number;
+} {
+  if (grams === 250 && product.price250g && product.price250g > 0) {
+    const discountPercent = computeDiscountPercent(product.originalPrice250g, product.price250g);
+    return {
+      sellingPrice: product.price250g,
+      originalPrice: discountPercent > 0 ? product.originalPrice250g! : null,
+      discountPercent,
+    };
+  }
+  if (grams === 500 && product.price500g && product.price500g > 0) {
+    const discountPercent = computeDiscountPercent(product.originalPrice500g, product.price500g);
+    return {
+      sellingPrice: product.price500g,
+      originalPrice: discountPercent > 0 ? product.originalPrice500g! : null,
+      discountPercent,
+    };
+  }
+  if (grams === 1000) {
+    const p1kg = product.price1kg ?? product.pricePerKg;
+    if (p1kg && p1kg > 0) {
+      const discountPercent = computeDiscountPercent(product.originalPrice1kg, p1kg);
+      return {
+        sellingPrice: p1kg,
+        originalPrice: discountPercent > 0 ? product.originalPrice1kg! : null,
+        discountPercent,
+      };
+    }
+  }
+
+  const effective1kg = getEffective1KgPrice(product);
+  if (effective1kg === null) {
+    return { sellingPrice: null, originalPrice: null, discountPercent: 0 };
+  }
+
+  const sellingPrice = Math.round(effective1kg * (grams / 1000) * 100) / 100;
+  let originalPrice: number | null = null;
+  if (product.originalPrice1kg && product.originalPrice1kg > effective1kg) {
+    originalPrice = Math.round(product.originalPrice1kg * (grams / 1000) * 100) / 100;
+  }
+  const discountPercent = computeDiscountPercent(originalPrice, sellingPrice);
+  return {
+    sellingPrice,
+    originalPrice: discountPercent > 0 ? originalPrice : null,
+    discountPercent,
+  };
+}
+
+export function formatPricePerKg(
+  product: Pick<CatalogProduct, 'isPriceConfigured' | 'pricePerKg' | 'price1kg' | 'price500g' | 'price250g'>
+): string {
+  const effective = getEffective1KgPrice(product);
+  if (effective === null) {
     return '₹XXXX / kg';
   }
-  return `${formatInr(product.pricePerKg)} / kg`;
+  return `${formatInr(effective)} / kg`;
 }
 
 export function computeLineAmount(
   grams: number,
-  product: Pick<CatalogProduct, 'isPriceConfigured' | 'pricePerKg'>
+  product: Pick<
+    CatalogProduct,
+    | 'isPriceConfigured'
+    | 'pricePerKg'
+    | 'price250g'
+    | 'originalPrice250g'
+    | 'price500g'
+    | 'originalPrice500g'
+    | 'price1kg'
+    | 'originalPrice1kg'
+  >
 ): number | null {
-  if (!product.isPriceConfigured || product.pricePerKg === null || product.pricePerKg <= 0) {
-    return null;
-  }
-  return Math.round(product.pricePerKg * (grams / 1000) * 100) / 100;
+  return getWeightPricing(product, grams).sellingPrice;
 }
 
 /**

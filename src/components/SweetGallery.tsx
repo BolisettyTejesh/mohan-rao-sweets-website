@@ -5,7 +5,13 @@ import { useStore } from '../context/StoreContext';
 import { useReveal } from '../hooks/useReveal';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { CatalogProduct, WeightUnit } from '../types/phase2';
-import { formatPricePerKg, formatWeight, parseToGrams } from '../utils/quantity';
+import {
+  formatInr,
+  formatPricePerKg,
+  formatWeight,
+  getWeightPricing,
+  parseToGrams,
+} from '../utils/quantity';
 import { GoldDivider } from './BrandEmblem';
 
 const PRESET_WEIGHTS = [
@@ -28,6 +34,10 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
 
   const displayName = t.sweets.itemNames[product.id] ?? product.name;
   const delayMs = (index % 8) * 50;
+  const activeGrams = customMode
+    ? parseToGrams(customValue, customUnit) ?? selectedGrams
+    : selectedGrams;
+  const activePricing = getWeightPricing(product, activeGrams);
   const priceLabel = formatPricePerKg(product);
 
   const handleAdd = () => {
@@ -90,6 +100,11 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
             {t.phase2.outOfStock}
           </span>
         )}
+        {product.isAvailable && activePricing.discountPercent > 0 && (
+          <span className="absolute top-3 right-3 rounded-full bg-burgundy px-3 py-1 text-[11px] font-bold tracking-wide text-gold-soft shadow-xs">
+            {activePricing.discountPercent}% OFF
+          </span>
+        )}
       </div>
 
       {/* Card Body */}
@@ -105,7 +120,36 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
           {displayName}
         </h3>
 
-        <p className="mt-1 text-sm font-semibold text-gold-dark">{priceLabel}</p>
+        {product.description && (
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-cocoa-muted">
+            {product.description}
+          </p>
+        )}
+
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+          {activePricing.sellingPrice !== null ? (
+            <>
+              {activePricing.originalPrice !== null && activePricing.discountPercent > 0 && (
+                <span className="text-xs text-cocoa-muted line-through">
+                  {formatInr(activePricing.originalPrice)}
+                </span>
+              )}
+              <span className="text-sm font-bold text-burgundy">
+                {formatInr(activePricing.sellingPrice)}
+              </span>
+              <span className="text-[11px] text-cocoa-muted">
+                / {formatWeight(activeGrams, language)}
+              </span>
+              {activePricing.discountPercent > 0 && (
+                <span className="rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-burgundy">
+                  {activePricing.discountPercent}% OFF
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-sm font-semibold text-gold-dark">{priceLabel}</span>
+          )}
+        </div>
 
         {/* Weight Selector */}
         <div className="mt-3.5 space-y-2">
