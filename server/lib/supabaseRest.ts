@@ -11,7 +11,7 @@ import type {
   ProductType,
 } from '../../src/types/phase2';
 import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
-import { sortProductsByLowestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
+import { sortProductsByHighestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
 import {
   DEFAULT_PAYMENT_SETTINGS,
   mapPgOrder,
@@ -103,7 +103,7 @@ export async function sbGetCatalog(cfg: SupabaseRestConfig): Promise<{
   );
 
   return {
-    products: sortProductsByLowestPrice(mappedProducts),
+    products: sortProductsByHighestPrice(mappedProducts),
     pickupSettings: pRow
       ? {
           openTime: String(pRow.open_time),

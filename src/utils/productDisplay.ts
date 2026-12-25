@@ -15,13 +15,7 @@ export function getDisplayProductName(baseName: string, productType: ProductType
   return clean;
 }
 
-/**
- * Returns the lowest active (discounted) selling price for a product.
- * - Normal: lowest configured positive price among 250g, 500g, 1kg.
- * - Box/Packet: lowest configured positive sellingPrice among available options.
- * Returns null if no real price is configured (never treats ₹XXXX as a number).
- */
-export function getLowestActiveSellingPrice(product: CatalogProduct): number | null {
+function getActiveSellingPrices(product: CatalogProduct): number[] {
   const candidates: number[] = [];
 
   if (product.productType === 'box' || product.productType === 'packet') {
@@ -37,8 +31,48 @@ export function getLowestActiveSellingPrice(product: CatalogProduct): number | n
     if (p1k && p1k > 0) candidates.push(p1k);
   }
 
+  return candidates;
+}
+
+/**
+ * Returns the lowest active (discounted) selling price for a product.
+ * Returns null if no real price is configured (never treats ₹XXXX as a number).
+ */
+export function getLowestActiveSellingPrice(product: CatalogProduct): number | null {
+  const candidates = getActiveSellingPrices(product);
   if (candidates.length === 0) return null;
   return Math.min(...candidates);
+}
+
+/**
+ * Returns the highest active (discounted) selling price for a product.
+ * Returns null if no real price is configured (never treats ₹XXXX as a number).
+ */
+export function getHighestActiveSellingPrice(product: CatalogProduct): number | null {
+  const candidates = getActiveSellingPrices(product);
+  if (candidates.length === 0) return null;
+  return Math.max(...candidates);
+}
+
+/**
+ * Automatically sorts products from highest active price to lowest.
+ * Unpriced products appear after priced products. Equal prices preserve order.
+ */
+export function sortProductsByHighestPrice(products: CatalogProduct[]): CatalogProduct[] {
+  return products
+    .map((p, index) => ({
+      product: p,
+      index,
+      highest: getHighestActiveSellingPrice(p),
+    }))
+    .sort((a, b) => {
+      if (a.highest === null && b.highest === null) return a.index - b.index;
+      if (a.highest === null) return 1;
+      if (b.highest === null) return -1;
+      if (a.highest !== b.highest) return b.highest - a.highest;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.product);
 }
 
 /**

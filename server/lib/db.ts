@@ -16,7 +16,7 @@ import type {
   ProductType,
 } from '../../src/types/phase2';
 import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
-import { sortProductsByLowestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
+import { sortProductsByHighestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
 
 import {
   DEFAULT_PAYMENT_SETTINGS,
@@ -328,7 +328,7 @@ export async function dbGetCatalog(): Promise<{
       }))
       .sort((a, b) => a.sortOrder - b.sortOrder);
     return {
-      products: sortProductsByLowestPrice(visible),
+      products: sortProductsByHighestPrice(visible),
       pickupSettings: store.pickupSettings,
       paymentSettings: store.paymentSettings,
       storageMode: 'local-json',
@@ -353,7 +353,7 @@ export async function dbGetCatalog(): Promise<{
   const payRow = paymentRows[0];
 
   return {
-    products: sortProductsByLowestPrice(
+    products: sortProductsByHighestPrice(
       productRows.map((r) => mapPgProduct(r, optsByProduct.get(String(r.id)) || []))
     ),
     pickupSettings: pRow
