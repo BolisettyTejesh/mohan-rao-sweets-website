@@ -7,13 +7,17 @@ import type {
   PaymentSettings,
   PaymentStatus,
   PickupSettings,
+  ProductOption,
+  ProductType,
 } from '../../src/types/phase2';
 import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
+import { sortProductsByLowestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
 import {
   DEFAULT_PAYMENT_SETTINGS,
   mapPgOrder,
   mapPgOrderItem,
   mapPgProduct,
+  mapPgProductOption,
 } from './mappers.js';
 
 export interface SupabaseRestConfig {
@@ -71,26 +75,45 @@ export async function sbGetCatalog(cfg: SupabaseRestConfig): Promise<{
   paymentSettings: PaymentSettings;
   storageMode: 'postgres';
 }> {
-  const [productRows, pickupRows, paymentRows] = await Promise.all([
+  const [productRows, optionRows, pickupRows, paymentRows] = await Promise.all([
     sbFetch<Record<string, unknown>[]>(
       cfg,
       'products?is_archived=eq.false&select=*&order=sort_order.asc,name.asc'
+    ),
+    sbFetch<Record<string, unknown>[]>(
+      cfg,
+      'product_options?select=*&order=sort_order.asc,option_name.asc'
     ),
     sbFetch<Record<string, unknown>[]>(cfg, 'pickup_settings?id=eq.1&select=*'),
     sbFetch<Record<string, unknown>[]>(cfg, 'payment_settings?id=eq.1&select=*'),
   ]);
 
+  const optionsByProduct = new Map<string, ProductOption[]>();
+  for (const r of optionRows) {
+    const opt = mapPgProductOption(r);
+    if (!optionsByProduct.has(opt.productId)) optionsByProduct.set(opt.productId, []);
+    optionsByProduct.get(opt.productId)!.push(opt);
+  }
+
   const pRow = pickupRows[0];
   const payRow = paymentRows[0];
 
+  const mappedProducts = productRows.map((r) =>
+    mapPgProduct(r, optionsByProduct.get(String(r.id)) || [])
+  );
+
   return {
-    products: productRows.map(mapPgProduct),
+    products: sortProductsByLowestPrice(mappedProducts),
     pickupSettings: pRow
       ? {
           openTime: String(pRow.open_time),
           closeTime: String(pRow.close_time),
           slotIntervalMinutes: Number(pRow.slot_interval_minutes),
           prepTimeMinutes: Number(pRow.prep_time_minutes),
+          maxOrdersPerSlot:
+            pRow.max_orders_per_slot !== undefined && pRow.max_orders_per_slot !== null
+              ? Number(pRow.max_orders_per_slot)
+              : 20,
           blockedDates: Array.isArray(pRow.blocked_dates) ? (pRow.blocked_dates as string[]) : [],
         }
       : { ...DEFAULT_PICKUP_SETTINGS },
@@ -108,9 +131,20 @@ export async function sbGetCatalog(cfg: SupabaseRestConfig): Promise<{
   };
 }
 
+export interface ProductOptionInput {
+  id?: string;
+  optionName: string;
+  description?: string | null;
+  originalPrice?: number | null;
+  sellingPrice?: number | null;
+  isAvailable?: boolean;
+  sortOrder?: number;
+}
+
 export interface ProductPatchInput {
   id: string;
   name?: string;
+  productType?: ProductType;
   description?: string | null;
   image?: string | null;
   pricePerKg?: number | null;
@@ -120,8 +154,43 @@ export interface ProductPatchInput {
   originalPrice500g?: number | null;
   price1kg?: number | null;
   originalPrice1kg?: number | null;
+  options?: ProductOptionInput[];
   isPriceConfigured?: boolean;
   isAvailable?: boolean;
+}
+
+async function sbReplaceProductOptions(
+  cfg: SupabaseRestConfig,
+  productId: string,
+  options: ProductOptionInput[]
+): Promise<ProductOption[]> {
+  await sbFetch<unknown>(cfg, `product_options?product_id=eq.${encodeURIComponent(productId)}`, {
+    method: 'DELETE',
+    headers: { Prefer: 'return=minimal' },
+  });
+  if (options.length === 0) return [];
+  const rows = options.map((opt, idx) => {
+    const sell = opt.sellingPrice ?? null;
+    const orig = opt.originalPrice ?? null;
+    const discountActive = Boolean(orig !== null && sell !== null && sell > 0 && orig > sell);
+    return {
+      id: opt.id?.trim() || `${productId}-opt-${idx + 1}-${crypto.randomBytes(2).toString('hex')}`,
+      product_id: productId,
+      option_name: opt.optionName.trim(),
+      description: opt.description?.trim() || null,
+      original_price: orig,
+      selling_price: sell,
+      discount_active: discountActive,
+      is_available: opt.isAvailable ?? true,
+      sort_order: opt.sortOrder ?? idx + 1,
+    };
+  });
+  const inserted = await sbFetch<Record<string, unknown>[]>(cfg, 'product_options', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(rows),
+  });
+  return inserted.map(mapPgProductOption);
 }
 
 export async function sbCreateProduct(
@@ -133,12 +202,19 @@ export async function sbCreateProduct(
     'products?select=sort_order&order=sort_order.desc&limit=1'
   );
   const nextSort = existing[0] ? Number(existing[0].sort_order ?? 0) + 1 : 50;
+  const productType: ProductType = input.productType || 'normal';
+  const cleanName = stripTypeSuffix(input.name);
   const price1kg = input.price1kg ?? input.pricePerKg ?? null;
-  const hasAnyPrice = Boolean(
+  const optionsInput = input.options || [];
+  const hasOptionPrice = optionsInput.some(
+    (o) => (o.isAvailable ?? true) && o.sellingPrice !== null && o.sellingPrice !== undefined && o.sellingPrice > 0
+  );
+  const hasNormalPrice = Boolean(
     (price1kg && price1kg > 0) ||
       (input.price500g && input.price500g > 0) ||
       (input.price250g && input.price250g > 0)
   );
+  const hasAnyPrice = productType === 'normal' ? hasNormalPrice : hasOptionPrice;
   const nowIso = new Date().toISOString();
 
   const inserted = await sbFetch<Record<string, unknown>[]>(cfg, 'products', {
@@ -146,7 +222,8 @@ export async function sbCreateProduct(
     headers: { Prefer: 'return=representation' },
     body: JSON.stringify({
       id: input.id,
-      name: input.name.trim(),
+      name: cleanName,
+      product_type: productType,
       description: input.description?.trim() || null,
       image: input.image || null,
       is_placeholder: !input.image,
@@ -165,7 +242,9 @@ export async function sbCreateProduct(
       updated_at: nowIso,
     }),
   });
-  return mapPgProduct(inserted[0]);
+  const savedOptions =
+    productType !== 'normal' ? await sbReplaceProductOptions(cfg, input.id, optionsInput) : [];
+  return mapPgProduct(inserted[0], savedOptions);
 }
 
 export async function sbUpdateProduct(
@@ -177,9 +256,14 @@ export async function sbUpdateProduct(
     `products?id=eq.${encodeURIComponent(input.id)}&select=*`
   );
   if (existing.length === 0) return null;
-  const cur = mapPgProduct(existing[0]);
+  const existingOptRows = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    `product_options?product_id=eq.${encodeURIComponent(input.id)}&select=*&order=sort_order.asc`
+  );
+  const cur = mapPgProduct(existing[0], existingOptRows.map(mapPgProductOption));
 
-  const nextName = input.name !== undefined ? input.name.trim() : cur.name;
+  const nextType: ProductType = input.productType ?? cur.productType;
+  const nextName = input.name !== undefined ? stripTypeSuffix(input.name) : cur.name;
   const nextDescription =
     input.description !== undefined ? input.description?.trim() || null : (cur.description ?? null);
   const nextImage = input.image !== undefined ? input.image : cur.image;
@@ -209,11 +293,20 @@ export async function sbUpdateProduct(
     nextOrig1kg = null;
   }
 
-  const hasAnyPrice = Boolean(
+  let savedOptions = cur.options || [];
+  if (input.options !== undefined) {
+    savedOptions = await sbReplaceProductOptions(cfg, input.id, input.options);
+  }
+
+  const hasNormalPrice = Boolean(
     (nextPrice1kg && nextPrice1kg > 0) ||
       (nextPrice500g && nextPrice500g > 0) ||
       (nextPrice250g && nextPrice250g > 0)
   );
+  const hasOptionPrice = savedOptions.some(
+    (o) => o.isAvailable && o.sellingPrice !== null && o.sellingPrice > 0
+  );
+  const hasAnyPrice = nextType === 'normal' ? hasNormalPrice : hasOptionPrice;
   const nextConfigured =
     input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAnyPrice : hasAnyPrice;
   const nextAvailable = input.isAvailable !== undefined ? input.isAvailable : cur.isAvailable;
@@ -226,6 +319,7 @@ export async function sbUpdateProduct(
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         name: nextName,
+        product_type: nextType,
         description: nextDescription,
         image: nextImage,
         is_placeholder: nextPlaceholder,
@@ -242,7 +336,21 @@ export async function sbUpdateProduct(
       }),
     }
   );
-  return updated[0] ? mapPgProduct(updated[0]) : null;
+  return updated[0] ? mapPgProduct(updated[0], savedOptions) : null;
+}
+
+export async function sbCountSlotOrders(
+  cfg: SupabaseRestConfig,
+  pickupDate: string,
+  pickupTime: string
+): Promise<number> {
+  const rows = await sbFetch<Array<{ order_id: string }>>(
+    cfg,
+    `orders?requested_pickup_date=eq.${encodeURIComponent(
+      pickupDate
+    )}&requested_pickup_time=eq.${encodeURIComponent(pickupTime)}&order_status=neq.cancelled&select=order_id`
+  );
+  return rows.length;
 }
 
 export async function sbDeleteProduct(
@@ -383,9 +491,15 @@ export async function sbCreateOrder(
           order_id: orderId,
           product_id: item.productId,
           product_name: item.productName,
+          product_type: item.productType || 'normal',
+          selected_option: item.selectedOption ?? null,
+          option_description: item.optionDescription ?? null,
+          quantity: item.quantity ?? 1,
           quantity_grams: item.quantityGrams,
           quantity_kg: item.quantityKg,
           unit_price_per_kg: item.unitPricePerKg,
+          original_unit_price: item.originalUnitPrice ?? null,
+          discount_amount: item.discountAmount ?? null,
           is_price_configured: item.isPriceConfigured,
           line_total: item.lineTotal,
         }))
@@ -489,11 +603,14 @@ export async function sbAdminUpdateOrder(
   const nextOrderStatus = params.orderStatus ?? String(cur.order_status);
   const nowIso = new Date().toISOString();
   let nextCompletedAt: string | null = cur.completed_at ? String(cur.completed_at) : null;
+  let nextDeleteAt: string | null = cur.delete_at ? String(cur.delete_at) : null;
   if (params.orderStatus !== undefined) {
     if (params.orderStatus === 'collected_completed') {
       nextCompletedAt = nextCompletedAt || nowIso;
+      nextDeleteAt = new Date(new Date(nextCompletedAt).getTime() + 48 * 60 * 60 * 1000).toISOString();
     } else {
       nextCompletedAt = null;
+      nextDeleteAt = null;
     }
   }
 
@@ -507,6 +624,7 @@ export async function sbAdminUpdateOrder(
         order_status: nextOrderStatus,
         payment_status: params.paymentStatus ?? String(cur.payment_status),
         completed_at: nextCompletedAt,
+        delete_at: nextDeleteAt,
         updated_at: nowIso,
       }),
     }
@@ -554,6 +672,7 @@ export async function sbAdminUpdatePickupSettings(
       close_time: settings.closeTime,
       slot_interval_minutes: settings.slotIntervalMinutes,
       prep_time_minutes: settings.prepTimeMinutes,
+      max_orders_per_slot: settings.maxOrdersPerSlot ?? 20,
       blocked_dates: settings.blockedDates,
       updated_at: new Date().toISOString(),
     }),

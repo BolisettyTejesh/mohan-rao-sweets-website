@@ -3,11 +3,12 @@ import { ArrowLeft, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { WeightUnit } from '../types/phase2';
+import { getDisplayProductName } from '../utils/productDisplay';
 import {
-  computeLineAmount,
   formatInr,
   formatPricePerKg,
   formatWeight,
+  getCartEntryPricing,
   parseToGrams,
 } from '../utils/quantity';
 
@@ -65,14 +66,18 @@ export function CartPage() {
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-8">
-              {enrichedCart.map(({ product, quantityGrams }) => {
-                const displayName = t.sweets.itemNames[product.id] ?? product.name;
-                const lineAmount = computeLineAmount(quantityGrams, product);
-                const isEditing = editingId === product.id;
+              {enrichedCart.map((entry) => {
+                const { product, quantityGrams, optionId, quantity = 1 } = entry;
+                const baseName = t.sweets.itemNames[product.id] ?? product.name;
+                const displayName = getDisplayProductName(baseName, product.productType);
+                const pricing = getCartEntryPricing(product, entry);
+                const isPackage = product.productType === 'box' || product.productType === 'packet';
+                const lineAmount = pricing.lineSellingTotal;
+                const isEditing = !isPackage && editingId === product.id;
 
                 return (
                   <div
-                    key={product.id}
+                    key={`${product.id}:${optionId || ''}`}
                     className="flex flex-col gap-4 rounded-2xl border border-gold/25 bg-surface p-5 shadow-xs sm:flex-row sm:items-center"
                   >
                     <div className="h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-cream-light">
@@ -92,12 +97,18 @@ export function CartPage() {
                             {displayName}
                           </h2>
                           <p className="text-xs font-medium text-gold-dark">
-                            {formatPricePerKg(product)}
+                            {isPackage
+                              ? `${pricing.optionLabel || 'Option'}${
+                                  pricing.unitSellingPrice !== null
+                                    ? ` · ${formatInr(pricing.unitSellingPrice)}`
+                                    : ' · ₹XXXX'
+                                }`
+                              : formatPricePerKg(product)}
                           </p>
                         </div>
                         <button
                           type="button"
-                          onClick={() => removeFromCart(product.id)}
+                          onClick={() => removeFromCart(product.id, optionId)}
                           className="inline-flex cursor-pointer items-center gap-1 text-xs text-cocoa-muted hover:text-burgundy"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -111,38 +122,48 @@ export function CartPage() {
                             <button
                               type="button"
                               onClick={() =>
-                                quantityGrams <= 250
-                                  ? removeFromCart(product.id)
-                                  : setItemQuantity(product.id, quantityGrams - 250)
+                                isPackage
+                                  ? quantity <= 1
+                                    ? removeFromCart(product.id, optionId)
+                                    : setItemQuantity(product.id, 1000, optionId, quantity - 1)
+                                  : quantityGrams <= 250
+                                    ? removeFromCart(product.id)
+                                    : setItemQuantity(product.id, quantityGrams - 250)
                               }
                               className="cursor-pointer px-3 py-1.5 text-cocoa hover:text-burgundy"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
                             <span className="px-3 text-xs font-semibold text-cocoa">
-                              {formatWeight(quantityGrams, language)}
+                              {isPackage ? quantity : formatWeight(quantityGrams, language)}
                             </span>
                             <button
                               type="button"
-                              onClick={() => setItemQuantity(product.id, quantityGrams + 250)}
+                              onClick={() =>
+                                isPackage
+                                  ? setItemQuantity(product.id, 1000, optionId, quantity + 1)
+                                  : setItemQuantity(product.id, quantityGrams + 250)
+                              }
                               className="cursor-pointer px-3 py-1.5 text-cocoa hover:text-burgundy"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingId(isEditing ? null : product.id);
-                              setCustomVal(String(quantityGrams));
-                              setCustomUnit('g');
-                              setQtyError(null);
-                            }}
-                            className="cursor-pointer text-xs font-medium text-burgundy underline decoration-gold/60 underline-offset-4"
-                          >
-                            {t.phase2.customQty}
-                          </button>
+                          {!isPackage && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(isEditing ? null : product.id);
+                                setCustomVal(String(quantityGrams));
+                                setCustomUnit('g');
+                                setQtyError(null);
+                              }}
+                              className="cursor-pointer text-xs font-medium text-burgundy underline decoration-gold/60 underline-offset-4"
+                            >
+                              {t.phase2.customQty}
+                            </button>
+                          )}
                         </div>
 
                         <p className="text-sm font-semibold text-burgundy">

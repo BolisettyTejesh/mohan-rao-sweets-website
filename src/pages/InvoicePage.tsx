@@ -25,6 +25,18 @@ export function InvoicePage() {
     }
     void (async () => {
       try {
+        // Internal invoice is restricted to authenticated admin sessions
+        const tabToken = sessionStorage.getItem('mrs_admin_tab_token') || '';
+        const authRes = await fetch('/api/admin-auth', {
+          headers: tabToken ? { 'X-Admin-Tab-Token': tabToken } : {},
+          cache: 'no-store',
+        });
+        const authData = (await authRes.json()) as { authenticated?: boolean };
+        if (!authData.authenticated) {
+          setError('Internal invoice is restricted to the Admin Dashboard.');
+          return;
+        }
+
         const res = await fetch(
           `/api/orders?orderId=${encodeURIComponent(id)}&token=${encodeURIComponent(token)}`,
           { cache: 'no-store' }
@@ -72,17 +84,11 @@ export function InvoicePage() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <button
             type="button"
-            onClick={() =>
-              navigate(
-                `/order?id=${encodeURIComponent(order.orderId)}&token=${encodeURIComponent(
-                  order.customerAccessToken
-                )}`
-              )
-            }
+            onClick={() => navigate('/admin')}
             className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-burgundy hover:text-gold-dark"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span>Back to Order</span>
+            <span>Back to Admin</span>
           </button>
 
           <button

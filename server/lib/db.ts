@@ -12,23 +12,29 @@ import type {
   PaymentSettings,
   PaymentStatus,
   PickupSettings,
+  ProductOption,
+  ProductType,
 } from '../../src/types/phase2';
 import { DEFAULT_PICKUP_SETTINGS } from '../../src/utils/pickup.js';
+import { sortProductsByLowestPrice, stripTypeSuffix } from '../../src/utils/productDisplay.js';
 
 import {
   DEFAULT_PAYMENT_SETTINGS,
   mapPgOrder,
   mapPgOrderItem,
   mapPgProduct,
+  mapPgProductOption,
 } from './mappers.js';
 import {
   getSupabaseRestConfig,
+  type ProductOptionInput,
   type ProductPatchInput,
   sbAdminListAllOrders,
   sbAdminUpdateOrder,
   sbAdminUpdatePaymentSettings,
   sbAdminUpdatePickupSettings,
   sbCleanupExpiredCompletedOrders,
+  sbCountSlotOrders,
   sbCreateAdminSession,
   sbCreateOrder,
   sbCreateProduct,
@@ -85,9 +91,11 @@ function seedProducts(): CatalogProduct[] {
   return MENU_ITEMS.map((item, idx) => ({
     id: item.id,
     name: item.name,
+    productType: 'normal' as ProductType,
     image: item.image,
     isPlaceholder: item.isPlaceholder,
     pricePerKg: null,
+    options: [],
     isPriceConfigured: false,
     isAvailable: true,
     sortOrder: idx + 1,
@@ -174,7 +182,23 @@ async function ensurePgSchemaAndSeed(sql: ReturnType<typeof neon>): Promise<void
       await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS price_1kg NUMERIC(10, 2)`;
       await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS original_price_1kg NUMERIC(10, 2)`;
       await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE`;
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS product_type TEXT NOT NULL DEFAULT 'normal'`;
       await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS product_options (
+          id TEXT PRIMARY KEY,
+          product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+          option_name TEXT NOT NULL,
+          description TEXT,
+          original_price NUMERIC(10, 2),
+          selling_price NUMERIC(10, 2),
+          discount_active BOOLEAN NOT NULL DEFAULT FALSE,
+          is_available BOOLEAN NOT NULL DEFAULT TRUE,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
       await sql`
         CREATE TABLE IF NOT EXISTS pickup_settings (
           id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -295,10 +319,16 @@ export async function dbGetCatalog(): Promise<{
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
+    const visible = [...store.products]
+      .filter((p) => !p.isArchived)
+      .map((p) => ({
+        ...p,
+        productType: (p.productType || 'normal') as ProductType,
+        options: p.options || [],
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder);
     return {
-      products: [...store.products]
-        .filter((p) => !p.isArchived)
-        .sort((a, b) => a.sortOrder - b.sortOrder),
+      products: sortProductsByLowestPrice(visible),
       pickupSettings: store.pickupSettings,
       paymentSettings: store.paymentSettings,
       storageMode: 'local-json',
@@ -309,6 +339,13 @@ export async function dbGetCatalog(): Promise<{
   const productRows = (await sql`
     SELECT * FROM products WHERE COALESCE(is_archived, FALSE) = FALSE ORDER BY sort_order ASC, name ASC
   `) as Record<string, unknown>[];
+  const optionRows = (await sql`SELECT * FROM product_options ORDER BY sort_order ASC, option_name ASC`) as Record<string, unknown>[];
+  const optsByProduct = new Map<string, ProductOption[]>();
+  for (const r of optionRows) {
+    const opt = mapPgProductOption(r);
+    if (!optsByProduct.has(opt.productId)) optsByProduct.set(opt.productId, []);
+    optsByProduct.get(opt.productId)!.push(opt);
+  }
   const pickupRows = (await sql`SELECT * FROM pickup_settings WHERE id = 1`) as Record<string, unknown>[];
   const paymentRows = (await sql`SELECT * FROM payment_settings WHERE id = 1`) as Record<string, unknown>[];
 
@@ -316,13 +353,16 @@ export async function dbGetCatalog(): Promise<{
   const payRow = paymentRows[0];
 
   return {
-    products: productRows.map(mapPgProduct),
+    products: sortProductsByLowestPrice(
+      productRows.map((r) => mapPgProduct(r, optsByProduct.get(String(r.id)) || []))
+    ),
     pickupSettings: pRow
       ? {
           openTime: String(pRow.open_time),
           closeTime: String(pRow.close_time),
           slotIntervalMinutes: Number(pRow.slot_interval_minutes),
           prepTimeMinutes: Number(pRow.prep_time_minutes),
+          maxOrdersPerSlot: pRow.max_orders_per_slot ? Number(pRow.max_orders_per_slot) : 20,
           blockedDates: Array.isArray(pRow.blocked_dates) ? (pRow.blocked_dates as string[]) : [],
         }
       : { ...DEFAULT_PICKUP_SETTINGS },
@@ -340,24 +380,49 @@ export async function dbGetCatalog(): Promise<{
   };
 }
 
+function buildLocalOptions(productId: string, inputs: ProductOptionInput[]): ProductOption[] {
+  return inputs.map((opt, idx) => {
+    const sell = opt.sellingPrice ?? null;
+    const orig = opt.originalPrice ?? null;
+    return {
+      id: opt.id?.trim() || `${productId}-opt-${idx + 1}-${crypto.randomBytes(2).toString('hex')}`,
+      productId,
+      optionName: opt.optionName.trim(),
+      description: opt.description?.trim() || null,
+      originalPrice: orig,
+      sellingPrice: sell,
+      discountActive: Boolean(orig !== null && sell !== null && sell > 0 && orig > sell),
+      isAvailable: opt.isAvailable ?? true,
+      sortOrder: opt.sortOrder ?? idx + 1,
+    };
+  });
+}
+
 export async function dbCreateProduct(
   input: Omit<ProductPatchInput, 'id'> & { name: string }
 ): Promise<CatalogProduct> {
-  const baseSlug = input.name
+  const cleanName = stripTypeSuffix(input.name);
+  const baseSlug = cleanName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'sweet';
   const id = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
 
   const sb = getSupabaseRestConfig();
-  if (sb) return sbCreateProduct(sb, { ...input, id });
+  if (sb) return sbCreateProduct(sb, { ...input, id, name: cleanName });
 
+  const productType: ProductType = input.productType || 'normal';
   const price1kg = input.price1kg ?? input.pricePerKg ?? null;
-  const hasAnyPrice = Boolean(
+  const localOpts = productType !== 'normal' ? buildLocalOptions(id, input.options || []) : [];
+  const hasOptionPrice = localOpts.some(
+    (o) => o.isAvailable && o.sellingPrice !== null && o.sellingPrice > 0
+  );
+  const hasNormalPrice = Boolean(
     (price1kg && price1kg > 0) ||
       (input.price500g && input.price500g > 0) ||
       (input.price250g && input.price250g > 0)
   );
+  const hasAnyPrice = productType === 'normal' ? hasNormalPrice : hasOptionPrice;
   const nowIso = new Date().toISOString();
 
   const sql = getSql();
@@ -366,7 +431,8 @@ export async function dbCreateProduct(
     const maxSort = store.products.reduce((m, p) => Math.max(m, p.sortOrder), 0);
     const created: CatalogProduct = {
       id,
-      name: input.name.trim(),
+      name: cleanName,
+      productType,
       description: input.description?.trim() || null,
       image: input.image || null,
       isPlaceholder: !input.image,
@@ -377,6 +443,7 @@ export async function dbCreateProduct(
       originalPrice500g: input.originalPrice500g ?? null,
       price1kg,
       originalPrice1kg: input.originalPrice1kg ?? null,
+      options: localOpts,
       isPriceConfigured: input.isPriceConfigured ?? hasAnyPrice,
       isAvailable: input.isAvailable ?? true,
       isArchived: false,
@@ -394,19 +461,28 @@ export async function dbCreateProduct(
   const nextSort = Number(sortRows[0]?.m ?? 0) + 1;
   const inserted = (await sql`
     INSERT INTO products (
-      id, name, description, image, is_placeholder,
+      id, name, product_type, description, image, is_placeholder,
       price_per_kg, price_250g, original_price_250g,
       price_500g, original_price_500g, price_1kg, original_price_1kg,
       is_price_configured, is_available, is_archived, sort_order
     ) VALUES (
-      ${id}, ${input.name.trim()}, ${input.description?.trim() || null}, ${input.image || null}, ${!input.image},
+      ${id}, ${cleanName}, ${productType}, ${input.description?.trim() || null}, ${input.image || null}, ${!input.image},
       ${price1kg}, ${input.price250g ?? null}, ${input.originalPrice250g ?? null},
       ${input.price500g ?? null}, ${input.originalPrice500g ?? null}, ${price1kg}, ${input.originalPrice1kg ?? null},
       ${input.isPriceConfigured ?? hasAnyPrice}, ${input.isAvailable ?? true}, FALSE, ${nextSort}
     )
     RETURNING *
   `) as Record<string, unknown>[];
-  return mapPgProduct(inserted[0]);
+  for (const o of localOpts) {
+    await sql`
+      INSERT INTO product_options (
+        id, product_id, option_name, description, original_price, selling_price, discount_active, is_available, sort_order
+      ) VALUES (
+        ${o.id}, ${id}, ${o.optionName}, ${o.description ?? null}, ${o.originalPrice}, ${o.sellingPrice}, ${o.discountActive}, ${o.isAvailable}, ${o.sortOrder}
+      )
+    `;
+  }
+  return mapPgProduct(inserted[0], localOpts);
 }
 
 export async function dbUpdateProduct(input: ProductPatchInput): Promise<CatalogProduct | null> {
@@ -418,7 +494,8 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
     const store = readLocalStore();
     const target = store.products.find((p) => p.id === input.id);
     if (!target) return null;
-    if (input.name !== undefined) target.name = input.name.trim();
+    if (input.name !== undefined) target.name = stripTypeSuffix(input.name);
+    if (input.productType !== undefined) target.productType = input.productType;
     if (input.description !== undefined) target.description = input.description?.trim() || null;
     if (input.image !== undefined) {
       target.image = input.image;
@@ -436,6 +513,9 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
       target.price1kg = input.pricePerKg;
     }
     if (input.originalPrice1kg !== undefined) target.originalPrice1kg = input.originalPrice1kg;
+    if (input.options !== undefined) {
+      target.options = buildLocalOptions(input.id, input.options);
+    }
 
     if (input.isPriceConfigured === false) {
       target.pricePerKg = null;
@@ -447,12 +527,17 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
       target.originalPrice1kg = null;
       target.isPriceConfigured = false;
     } else {
-      const hasAny = Boolean(
+      const pType = target.productType || 'normal';
+      const hasNormal = Boolean(
         (target.price1kg && target.price1kg > 0) ||
           (target.pricePerKg && target.pricePerKg > 0) ||
           (target.price500g && target.price500g > 0) ||
           (target.price250g && target.price250g > 0)
       );
+      const hasOpt = (target.options || []).some(
+        (o) => o.isAvailable && o.sellingPrice !== null && o.sellingPrice > 0
+      );
+      const hasAny = pType === 'normal' ? hasNormal : hasOpt;
       target.isPriceConfigured =
         input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAny : hasAny;
     }
@@ -466,9 +551,11 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
   await ensurePgSchemaAndSeed(sql);
   const existing = (await sql`SELECT * FROM products WHERE id = ${input.id}`) as Record<string, unknown>[];
   if (existing.length === 0) return null;
-  const cur = mapPgProduct(existing[0]);
+  const existingOpts = (await sql`SELECT * FROM product_options WHERE product_id = ${input.id} ORDER BY sort_order ASC`) as Record<string, unknown>[];
+  const cur = mapPgProduct(existing[0], existingOpts.map(mapPgProductOption));
 
-  const nextName = input.name !== undefined ? input.name.trim() : cur.name;
+  const nextType = input.productType ?? cur.productType;
+  const nextName = input.name !== undefined ? stripTypeSuffix(input.name) : cur.name;
   const nextDescription =
     input.description !== undefined ? input.description?.trim() || null : (cur.description ?? null);
   const nextImage = input.image !== undefined ? input.image : cur.image;
@@ -498,11 +585,30 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
     nextOrig1kg = null;
   }
 
-  const hasAny = Boolean(
+  let savedOpts = cur.options || [];
+  if (input.options !== undefined) {
+    await sql`DELETE FROM product_options WHERE product_id = ${input.id}`;
+    savedOpts = buildLocalOptions(input.id, input.options);
+    for (const o of savedOpts) {
+      await sql`
+        INSERT INTO product_options (
+          id, product_id, option_name, description, original_price, selling_price, discount_active, is_available, sort_order
+        ) VALUES (
+          ${o.id}, ${input.id}, ${o.optionName}, ${o.description ?? null}, ${o.originalPrice}, ${o.sellingPrice}, ${o.discountActive}, ${o.isAvailable}, ${o.sortOrder}
+        )
+      `;
+    }
+  }
+
+  const hasNormal = Boolean(
     (nextPrice1kg && nextPrice1kg > 0) ||
       (nextPrice500g && nextPrice500g > 0) ||
       (nextPrice250g && nextPrice250g > 0)
   );
+  const hasOpt = savedOpts.some(
+    (o) => o.isAvailable && o.sellingPrice !== null && o.sellingPrice > 0
+  );
+  const hasAny = nextType === 'normal' ? hasNormal : hasOpt;
   const nextConfigured =
     input.isPriceConfigured !== undefined ? input.isPriceConfigured && hasAny : hasAny;
   const nextAvailable = input.isAvailable !== undefined ? input.isAvailable : cur.isAvailable;
@@ -510,6 +616,7 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
   const updated = (await sql`
     UPDATE products
     SET name = ${nextName},
+        product_type = ${nextType},
         description = ${nextDescription},
         image = ${nextImage},
         is_placeholder = ${nextPlaceholder},
@@ -527,7 +634,33 @@ export async function dbUpdateProduct(input: ProductPatchInput): Promise<Catalog
     RETURNING *
   `) as Record<string, unknown>[];
 
-  return mapPgProduct(updated[0]);
+  return mapPgProduct(updated[0], savedOpts);
+}
+
+export async function dbCountSlotOrders(
+  pickupDate: string,
+  pickupTime: string
+): Promise<number> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbCountSlotOrders(sb, pickupDate, pickupTime);
+
+  const sql = getSql();
+  if (!sql) {
+    return readLocalStore().orders.filter(
+      (o) =>
+        o.requestedPickupDate === pickupDate &&
+        o.requestedPickupTime === pickupTime &&
+        o.orderStatus !== 'cancelled'
+    ).length;
+  }
+  await ensurePgSchemaAndSeed(sql);
+  const rows = (await sql`
+    SELECT COUNT(*)::int AS c FROM orders
+    WHERE requested_pickup_date = ${pickupDate}
+      AND requested_pickup_time = ${pickupTime}
+      AND order_status <> 'cancelled'
+  `) as Array<{ c: number }>;
+  return Number(rows[0]?.c ?? 0);
 }
 
 export async function dbDeleteProduct(
@@ -664,6 +797,7 @@ export async function dbCreateOrder(params: {
       finalTotal: params.finalTotal,
       upiReference: null,
       completedAt: null,
+      deleteAt: null,
       createdAt: now,
       updatedAt: now,
       items: params.items,
@@ -713,11 +847,15 @@ export async function dbCreateOrder(params: {
   for (const item of params.items) {
     await sql`
       INSERT INTO order_items (
-        order_id, product_id, product_name, quantity_grams, quantity_kg,
-        unit_price_per_kg, is_price_configured, line_total
+        order_id, product_id, product_name, product_type, selected_option, option_description,
+        quantity, quantity_grams, quantity_kg, unit_price_per_kg, original_unit_price,
+        discount_amount, is_price_configured, line_total
       ) VALUES (
-        ${orderId}, ${item.productId}, ${item.productName}, ${item.quantityGrams},
-        ${item.quantityKg}, ${item.unitPricePerKg}, ${item.isPriceConfigured}, ${item.lineTotal}
+        ${orderId}, ${item.productId}, ${item.productName}, ${item.productType || 'normal'},
+        ${item.selectedOption ?? null}, ${item.optionDescription ?? null}, ${item.quantity ?? 1},
+        ${item.quantityGrams}, ${item.quantityKg}, ${item.unitPricePerKg},
+        ${item.originalUnitPrice ?? null}, ${item.discountAmount ?? null},
+        ${item.isPriceConfigured}, ${item.lineTotal}
       )
     `;
   }
@@ -890,8 +1028,12 @@ export async function dbAdminUpdateOrder(params: {
       target.orderStatus = params.orderStatus;
       if (params.orderStatus === 'collected_completed') {
         target.completedAt = target.completedAt || nowIso;
+        target.deleteAt = new Date(
+          new Date(target.completedAt).getTime() + 48 * 60 * 60 * 1000
+        ).toISOString();
       } else {
         target.completedAt = null;
+        target.deleteAt = null;
       }
     }
     if (params.paymentStatus) target.paymentStatus = params.paymentStatus;
@@ -907,11 +1049,16 @@ export async function dbAdminUpdateOrder(params: {
   const nextOrderStatus = params.orderStatus ?? String(cur.order_status);
   const nextPaymentStatus = params.paymentStatus ?? String(cur.payment_status);
   let nextCompletedAt: string | null = cur.completed_at ? new Date(String(cur.completed_at)).toISOString() : null;
+  let nextDeleteAt: string | null = cur.delete_at ? new Date(String(cur.delete_at)).toISOString() : null;
   if (params.orderStatus !== undefined) {
     if (params.orderStatus === 'collected_completed') {
       nextCompletedAt = nextCompletedAt || nowIso;
+      nextDeleteAt = new Date(
+        new Date(nextCompletedAt).getTime() + 48 * 60 * 60 * 1000
+      ).toISOString();
     } else {
       nextCompletedAt = null;
+      nextDeleteAt = null;
     }
   }
 
@@ -920,6 +1067,7 @@ export async function dbAdminUpdateOrder(params: {
     SET order_status = ${nextOrderStatus},
         payment_status = ${nextPaymentStatus},
         completed_at = ${nextCompletedAt},
+        delete_at = ${nextDeleteAt},
         updated_at = NOW()
     WHERE order_id = ${params.orderId}
     RETURNING *
@@ -1011,6 +1159,7 @@ export async function dbAdminUpdatePickupSettings(settings: PickupSettings): Pro
         close_time = ${settings.closeTime},
         slot_interval_minutes = ${settings.slotIntervalMinutes},
         prep_time_minutes = ${settings.prepTimeMinutes},
+        max_orders_per_slot = ${settings.maxOrdersPerSlot ?? 20},
         blocked_dates = ${blockedJson}::jsonb,
         updated_at = NOW()
     WHERE id = 1

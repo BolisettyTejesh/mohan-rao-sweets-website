@@ -5,7 +5,8 @@ import { useStore } from '../context/StoreContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { CatalogProduct, OrderRecord } from '../types/phase2';
 import { formatTime12h, getAvailablePickupSlots, getNowIST } from '../utils/pickup';
-import { computeLineAmount, formatInr, formatPricePerKg, formatWeight } from '../utils/quantity';
+import { computeLineAmount, formatWeight, getCartEntryPricing } from '../utils/quantity';
+import { buildOrderWhatsAppUrl } from '../utils/whatsapp';
 
 function newIdempotencyKey(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -129,6 +130,8 @@ export function CheckoutPage() {
           items: enrichedCart.map((c) => ({
             productId: c.product.id,
             quantityGrams: c.quantityGrams,
+            optionId: c.optionId,
+            quantity: c.quantity,
           })),
         }),
       });
@@ -139,7 +142,9 @@ export function CheckoutPage() {
         return;
       }
 
+      const waUrl = buildOrderWhatsAppUrl(data.order);
       clearCart();
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
       navigate(
         `/order?id=${encodeURIComponent(data.order.orderId)}&token=${encodeURIComponent(
           data.order.customerAccessToken
@@ -365,57 +370,45 @@ export function CheckoutPage() {
               )}
 
               <ul className="mt-4 max-h-72 space-y-3 overflow-y-auto pr-1">
-                {enrichedCart.map(({ product, quantityGrams }) => {
+                {enrichedCart.map((entry) => {
+                  const { product, quantityGrams, optionId, quantity } = entry;
                   const displayName = t.sweets.itemNames[product.id] ?? product.name;
-                  const line = computeLineAmount(quantityGrams, product);
+                  const pricing = getCartEntryPricing(product, entry);
+                  const isPackage = product.productType === 'box' || product.productType === 'packet';
                   return (
                     <li
-                      key={product.id}
+                      key={`${product.id}:${optionId || quantityGrams}`}
                       className="flex items-start justify-between gap-3 border-b border-gold/15 pb-2.5 text-xs"
                     >
                       <div>
-                        <p className="font-semibold text-burgundy">{displayName}</p>
+                        <p className="font-semibold text-burgundy">
+                          {displayName}
+                          {product.productType === 'box'
+                            ? ' (Box)'
+                            : product.productType === 'packet'
+                              ? ' (Packet)'
+                              : ''}
+                        </p>
                         <p className="text-cocoa-muted">
-                          {formatWeight(quantityGrams, language)} &middot; {formatPricePerKg(product)}
+                          {isPackage
+                            ? `${pricing.optionLabel || 'Option'} × ${quantity ?? 1}`
+                            : formatWeight(quantityGrams, language)}
                         </p>
                       </div>
-                      <span className="shrink-0 font-semibold text-cocoa">
-                        {line !== null ? formatInr(line) : t.phase2.pricePending}
+                      <span className="shrink-0 font-semibold text-gold-dark">
+                        {pricing.lineSellingTotal !== null ? 'WhatsApp Bill' : t.phase2.pricePending}
                       </span>
                     </li>
                   );
                 })}
               </ul>
 
-              <div className="mt-5 space-y-2 border-t border-gold/25 pt-4 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-cocoa-muted">{t.phase2.subtotal}</span>
-                  <span className="font-semibold text-cocoa">
-                    {cartSummary.subtotal !== null
-                      ? formatInr(cartSummary.subtotal)
-                      : t.phase2.pricePending}
-                  </span>
-                </div>
-                {cartSummary.discountAmount !== null && cartSummary.discountAmount > 0 && (
-                  <div className="flex justify-between text-xs text-gold-dark">
-                    <span>{t.phase2.discount}</span>
-                    <span>-{formatInr(cartSummary.discountAmount)}</span>
-                  </div>
-                )}
-                {cartSummary.gstAmount !== null && cartSummary.gstAmount > 0 && (
-                  <div className="flex justify-between text-xs text-cocoa-muted">
-                    <span>{t.phase2.gst}</span>
-                    <span>{formatInr(cartSummary.gstAmount)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-1 text-base font-semibold text-burgundy">
-                  <span>{t.phase2.finalTotal}</span>
-                  <span>
-                    {cartSummary.finalTotal !== null
-                      ? formatInr(cartSummary.finalTotal)
-                      : t.phase2.pricePending}
-                  </span>
-                </div>
+              <div className="mt-5 rounded-xl border border-gold/25 bg-cream-light p-3.5 text-xs leading-relaxed text-cocoa">
+                <p className="font-semibold text-burgundy">WhatsApp Order &amp; Bill</p>
+                <p className="mt-1 text-cocoa-muted">
+                  Your complete bill and order summary will open automatically in WhatsApp after
+                  you place this pickup order.
+                </p>
               </div>
 
               {priceChangedNotice && (

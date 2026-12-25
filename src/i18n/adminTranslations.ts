@@ -30,6 +30,7 @@ export interface AdminTranslations {
     readyForPickup: string;
     completed: string;
     totalProducts: string;
+    productsWithoutPrices: string;
   };
   product: {
     addNewBtn: string;
@@ -115,6 +116,7 @@ export interface AdminTranslations {
     closeTime: string;
     prepTime: string;
     slotInterval: string;
+    maxOrdersPerSlot: string;
     blockedDate: string;
     addDate: string;
     save: string;
@@ -173,6 +175,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       readyForPickup: 'Ready for Pickup',
       completed: 'Completed',
       totalProducts: 'Active Products',
+      productsWithoutPrices: 'Products Without Prices',
     },
     product: {
       addNewBtn: '+ Add New Product',
@@ -259,6 +262,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       closeTime: 'Close Time',
       prepTime: 'Preparation Time (minutes)',
       slotInterval: 'Slot Interval (minutes)',
+      maxOrdersPerSlot: 'Max Orders Per Slot',
       blockedDate: 'Block Holiday / Closed Date',
       addDate: 'Block Date',
       save: 'Save Pickup Schedule',
@@ -284,6 +288,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       passwordChangedSuccess: 'Password changed successfully. Please sign in with your new password.',
     },
     orderStatuses: {
+      awaiting_whatsapp_submission: 'Awaiting WhatsApp Submission',
       new_order: 'New Order',
       awaiting_owner_confirmation: 'Awaiting Confirmation',
       confirmed: 'Confirmed',
@@ -334,6 +339,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       readyForPickup: 'పికప్‌కు సిద్ధం',
       completed: 'పూర్తయినవి',
       totalProducts: 'అందుబాటులో ఉన్న వస్తువులు',
+      productsWithoutPrices: 'ధరలు పెట్టని వస్తువులు',
     },
     product: {
       addNewBtn: '+ కొత్త వస్తువును జోడించండి',
@@ -420,6 +426,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       closeTime: 'షాప్ మూసే సమయం',
       prepTime: 'తయారీ సమయం (నిమిషాల్లో)',
       slotInterval: 'స్లాట్ వ్యవధి (నిమిషాల్లో)',
+      maxOrdersPerSlot: 'ఒక స్లాట్‌కు గరిష్ట ఆర్డర్లు',
       blockedDate: 'సెలవు రోజు / షాప్ బంద్ తేదీ',
       addDate: 'తేదీని జోడించండి',
       save: 'సమయాలు సేవ్ చేయండి',
@@ -445,6 +452,7 @@ export const ADMIN_TRANSLATIONS: Record<AdminLang, AdminTranslations> = {
       passwordChangedSuccess: 'పాస్‌వర్డ్ విజయవంతంగా మార్చబడింది. దయచేసి కొత్త పాస్‌వర్డ్‌తో మళ్లీ లాగిన్ అవ్వండి.',
     },
     orderStatuses: {
+      awaiting_whatsapp_submission: 'WhatsApp పంపడానికి సిద్ధం',
       new_order: 'కొత్త ఆర్డర్',
       awaiting_owner_confirmation: 'నిర్ధారణ కోసం వేచి ఉంది',
       confirmed: 'నిర్ధారించబడింది',

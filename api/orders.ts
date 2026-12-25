@@ -1,9 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { dbCreateOrder, dbGetCatalog, dbGetOrderForCustomer } from '../server/lib/db.js';
+import { dbCountSlotOrders, dbCreateOrder, dbGetCatalog, dbGetOrderForCustomer } from '../server/lib/db.js';
 import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http.js';
 import type { CreateOrderPayload, OrderItemRecord } from '../src/types/phase2.js';
 import { isPickupSlotValid } from '../src/utils/pickup.js';
-import { computeCartSummary, computeLineAmount, gramsToKg, MAX_GRAMS, MIN_GRAMS } from '../src/utils/quantity.js';
+import { getDisplayProductName } from '../src/utils/productDisplay.js';
+import { computeCartSummary, getCartEntryPricing, gramsToKg, MAX_GRAMS, MIN_GRAMS } from '../src/utils/quantity.js';
 
 function cleanPhone(raw: string | undefined): string {
   return (raw || '').replace(/[^\d+]/g, '').trim();
@@ -86,8 +87,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
       }
 
+      const maxPerSlot = catalog.pickupSettings.maxOrdersPerSlot ?? 20;
+      if (maxPerSlot > 0) {
+        const currentCount = await dbCountSlotOrders(requestedPickupDate, requestedPickupTime);
+        if (currentCount >= maxPerSlot) {
+          sendJson(res, 400, {
+            error: 'Selected pickup time slot is full. Please choose another time slot.',
+          });
+          return;
+        }
+      }
+
       const productMap = new Map(catalog.products.map((p) => [p.id, p]));
-      const validatedEntries: Array<{ product: (typeof catalog.products)[number]; quantityGrams: number }> = [];
+      const validatedEntries: Array<{
+        product: (typeof catalog.products)[number];
+        quantityGrams: number;
+        optionId?: string;
+        quantity: number;
+      }> = [];
 
       for (const item of body.items) {
         const product = productMap.get(item.productId);
@@ -99,12 +116,31 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           sendJson(res, 400, { error: `${product.name} is currently out of stock.` });
           return;
         }
-        const grams = Math.round(Number(item.quantityGrams));
-        if (!Number.isFinite(grams) || grams < MIN_GRAMS || grams > MAX_GRAMS) {
-          sendJson(res, 400, { error: `Invalid quantity for ${product.name}.` });
-          return;
+        if (product.productType === 'box' || product.productType === 'packet') {
+          const opt = (product.options || []).find((o) => o.id === item.optionId);
+          if (!opt || !opt.isAvailable) {
+            sendJson(res, 400, { error: `Selected option for ${product.name} is unavailable.` });
+            return;
+          }
+          const qty = Math.round(Number(item.quantity ?? 1));
+          if (!Number.isFinite(qty) || qty < 1 || qty > 100) {
+            sendJson(res, 400, { error: `Invalid quantity for ${product.name}.` });
+            return;
+          }
+          validatedEntries.push({
+            product,
+            quantityGrams: 1000,
+            optionId: opt.id,
+            quantity: qty,
+          });
+        } else {
+          const grams = Math.round(Number(item.quantityGrams));
+          if (!Number.isFinite(grams) || grams < MIN_GRAMS || grams > MAX_GRAMS) {
+            sendJson(res, 400, { error: `Invalid quantity for ${product.name}.` });
+            return;
+          }
+          validatedEntries.push({ product, quantityGrams: grams, quantity: 1 });
         }
-        validatedEntries.push({ product, quantityGrams: grams });
       }
 
       // Server-side price calculation (never trusts client amounts)
@@ -114,15 +150,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         catalog.paymentSettings.gstPercent
       );
 
-      const orderItems: OrderItemRecord[] = validatedEntries.map(({ product, quantityGrams }) => ({
-        productId: product.id,
-        productName: product.name,
-        quantityGrams,
-        quantityKg: gramsToKg(quantityGrams),
-        unitPricePerKg: product.isPriceConfigured ? product.pricePerKg : null,
-        isPriceConfigured: product.isPriceConfigured,
-        lineTotal: computeLineAmount(quantityGrams, product),
-      }));
+      const orderItems: OrderItemRecord[] = validatedEntries.map((entry) => {
+        const pricing = getCartEntryPricing(entry.product, entry);
+        return {
+          productId: entry.product.id,
+          productName: getDisplayProductName(entry.product.name, entry.product.productType),
+          productType: entry.product.productType,
+          selectedOption: pricing.optionLabel,
+          optionDescription: pricing.optionDescription,
+          quantity: entry.quantity,
+          quantityGrams: entry.quantityGrams,
+          quantityKg: gramsToKg(entry.quantityGrams),
+          unitPricePerKg: pricing.unitSellingPrice,
+          originalUnitPrice: pricing.unitOriginalPrice,
+          discountAmount: pricing.lineDiscountTotal,
+          isPriceConfigured: pricing.lineSellingTotal !== null,
+          lineTotal: pricing.lineSellingTotal,
+        };
+      });
 
       const priceStatus = summary.allPricesConfigured
         ? 'PRICED'
@@ -139,7 +184,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         orderNotes,
         pickupConfirmedByCustomer: true,
         priceStatus,
-        orderStatus: 'awaiting_owner_confirmation',
+        orderStatus: 'awaiting_whatsapp_submission',
         paymentStatus: summary.allPricesConfigured ? 'unpaid' : 'not_payable_test_order',
         subtotal: summary.subtotal,
         discountAmount: summary.discountAmount,

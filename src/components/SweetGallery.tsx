@@ -5,7 +5,9 @@ import { useStore } from '../context/StoreContext';
 import { useReveal } from '../hooks/useReveal';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { CatalogProduct, WeightUnit } from '../types/phase2';
+import { getDisplayProductName } from '../utils/productDisplay';
 import {
+  computeDiscountPercent,
   formatInr,
   formatPricePerKg,
   formatWeight,
@@ -32,16 +34,50 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
   const [qtyError, setQtyError] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState(false);
 
-  const displayName = t.sweets.itemNames[product.id] ?? product.name;
+  const isPackageType = product.productType === 'box' || product.productType === 'packet';
+  const availableOptions = (product.options || []).filter((o) => o.isAvailable);
+  const [selectedOptionId, setSelectedOptionId] = useState<string>(
+    availableOptions[0]?.id || ''
+  );
+  const [packageQty, setPackageQty] = useState<number>(1);
+
+  const activeOption =
+    availableOptions.find((o) => o.id === selectedOptionId) || availableOptions[0];
+
+  const baseName = t.sweets.itemNames[product.id] ?? product.name;
+  const displayName = getDisplayProductName(baseName, product.productType);
   const delayMs = (index % 8) * 50;
   const activeGrams = customMode
     ? parseToGrams(customValue, customUnit) ?? selectedGrams
     : selectedGrams;
-  const activePricing = getWeightPricing(product, activeGrams);
-  const priceLabel = formatPricePerKg(product);
+
+  const normalPricing = getWeightPricing(product, activeGrams);
+  const packageDiscount = activeOption
+    ? computeDiscountPercent(activeOption.originalPrice, activeOption.sellingPrice)
+    : 0;
+  const activeSellingPrice = isPackageType
+    ? activeOption?.sellingPrice && activeOption.sellingPrice > 0
+      ? activeOption.sellingPrice
+      : null
+    : normalPricing.sellingPrice;
+  const activeOriginalPrice = isPackageType
+    ? packageDiscount > 0
+      ? activeOption?.originalPrice ?? null
+      : null
+    : normalPricing.originalPrice;
+  const activeDiscountPercent = isPackageType ? packageDiscount : normalPricing.discountPercent;
+  const priceLabel = isPackageType ? '₹XXXX' : formatPricePerKg(product);
 
   const handleAdd = () => {
     if (!product.isAvailable) return;
+    if (isPackageType) {
+      if (!activeOption) return;
+      addToCart(product.id, 1000, activeOption.id, packageQty);
+      setJustAdded(true);
+      window.setTimeout(() => setJustAdded(false), 1400);
+      return;
+    }
+
     let grams = selectedGrams;
     if (customMode) {
       const parsed = parseToGrams(customValue, customUnit);
@@ -100,9 +136,9 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
             {t.phase2.outOfStock}
           </span>
         )}
-        {product.isAvailable && activePricing.discountPercent > 0 && (
+        {product.isAvailable && activeDiscountPercent > 0 && (
           <span className="absolute top-3 right-3 rounded-full bg-burgundy px-3 py-1 text-[11px] font-bold tracking-wide text-gold-soft shadow-xs">
-            {activePricing.discountPercent}% OFF
+            {activeDiscountPercent}% OFF
           </span>
         )}
       </div>
@@ -127,22 +163,22 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
         )}
 
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
-          {activePricing.sellingPrice !== null ? (
+          {activeSellingPrice !== null ? (
             <>
-              {activePricing.originalPrice !== null && activePricing.discountPercent > 0 && (
+              {activeOriginalPrice !== null && activeDiscountPercent > 0 && (
                 <span className="text-xs text-cocoa-muted line-through">
-                  {formatInr(activePricing.originalPrice)}
+                  {formatInr(activeOriginalPrice)}
                 </span>
               )}
               <span className="text-sm font-bold text-burgundy">
-                {formatInr(activePricing.sellingPrice)}
+                {formatInr(activeSellingPrice)}
               </span>
               <span className="text-[11px] text-cocoa-muted">
-                / {formatWeight(activeGrams, language)}
+                / {isPackageType ? activeOption?.optionName : formatWeight(activeGrams, language)}
               </span>
-              {activePricing.discountPercent > 0 && (
+              {activeDiscountPercent > 0 && (
                 <span className="rounded-full bg-gold/20 px-2 py-0.5 text-[10px] font-bold text-burgundy">
-                  {activePricing.discountPercent}% OFF
+                  {activeDiscountPercent}% OFF
                 </span>
               )}
             </>
@@ -151,8 +187,59 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
           )}
         </div>
 
-        {/* Weight Selector */}
-        <div className="mt-3.5 space-y-2">
+        {/* Option / Weight Selector */}
+        {isPackageType ? (
+          <div className="mt-3.5 space-y-2.5">
+            {availableOptions.length > 0 ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableOptions.map((opt) => {
+                    const active = activeOption?.id === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={!product.isAvailable}
+                        onClick={() => setSelectedOptionId(opt.id)}
+                        className={`cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                          active
+                            ? 'border-burgundy bg-burgundy text-surface'
+                            : 'border-gold/35 bg-cream-light text-cocoa hover:border-burgundy/40'
+                        }`}
+                      >
+                        {opt.optionName}
+                        {opt.description ? ` (${opt.description})` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-cocoa-muted">Qty:</span>
+                  <div className="inline-flex items-center rounded-full border border-gold/35 bg-cream-light">
+                    <button
+                      type="button"
+                      onClick={() => setPackageQty((q) => Math.max(1, q - 1))}
+                      className="cursor-pointer px-2.5 py-0.5 font-bold text-burgundy"
+                    >
+                      -
+                    </button>
+                    <span className="px-2 font-semibold">{packageQty}</span>
+                    <button
+                      type="button"
+                      onClick={() => setPackageQty((q) => Math.min(50, q + 1))}
+                      className="cursor-pointer px-2.5 py-0.5 font-bold text-burgundy"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="text-xs text-cocoa-muted">Options coming soon</p>
+            )}
+          </div>
+        ) : (
+          <div className="mt-3.5 space-y-2">
           <div className="flex flex-wrap gap-1.5">
             {PRESET_WEIGHTS.map((preset) => {
               const active = !customMode && selectedGrams === preset.grams;
@@ -227,12 +314,13 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
 
           {qtyError && <p className="text-[11px] font-medium text-burgundy">{qtyError}</p>}
         </div>
+        )}
 
         {/* Add to Cart Button */}
         <div className="mt-auto pt-4">
           <button
             type="button"
-            disabled={!product.isAvailable}
+            disabled={!product.isAvailable || (isPackageType && availableOptions.length === 0)}
             onClick={handleAdd}
             className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:bg-cocoa-light/30 disabled:text-cocoa-muted ${
               justAdded
@@ -244,7 +332,11 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
               <>
                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>
-                  {t.phase2.added} ({formatWeight(selectedGrams, language)})
+                  {t.phase2.added} (
+                  {isPackageType
+                    ? `${activeOption?.optionName || ''} × ${packageQty}`
+                    : formatWeight(selectedGrams, language)}
+                  )
                 </span>
               </>
             ) : (

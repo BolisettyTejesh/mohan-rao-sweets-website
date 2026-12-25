@@ -16,10 +16,27 @@ CREATE TABLE IF NOT EXISTS products (
   is_price_configured BOOLEAN NOT NULL DEFAULT FALSE,
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
   is_archived BOOLEAN NOT NULL DEFAULT FALSE,
+  product_type TEXT NOT NULL DEFAULT 'normal' CHECK (product_type IN ('normal', 'box', 'packet')),
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE IF NOT EXISTS product_options (
+  id TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  option_name TEXT NOT NULL,
+  description TEXT,
+  original_price NUMERIC(10, 2),
+  selling_price NUMERIC(10, 2),
+  discount_active BOOLEAN NOT NULL DEFAULT FALSE,
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_options_product_id ON product_options(product_id);
 
 CREATE TABLE IF NOT EXISTS pickup_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -27,6 +44,7 @@ CREATE TABLE IF NOT EXISTS pickup_settings (
   close_time TEXT NOT NULL DEFAULT '22:30',
   slot_interval_minutes INTEGER NOT NULL DEFAULT 30,
   prep_time_minutes INTEGER NOT NULL DEFAULT 60,
+  max_orders_per_slot INTEGER NOT NULL DEFAULT 20,
   blocked_dates JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -67,6 +85,7 @@ CREATE TABLE IF NOT EXISTS orders (
   final_total NUMERIC(10, 2),
   upi_reference TEXT,
   completed_at TIMESTAMPTZ,
+  delete_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -76,9 +95,15 @@ CREATE TABLE IF NOT EXISTS order_items (
   order_id TEXT NOT NULL REFERENCES orders(order_id) ON DELETE CASCADE,
   product_id TEXT NOT NULL,
   product_name TEXT NOT NULL,
+  product_type TEXT NOT NULL DEFAULT 'normal',
+  selected_option TEXT,
+  option_description TEXT,
+  quantity INTEGER NOT NULL DEFAULT 1,
   quantity_grams INTEGER NOT NULL CHECK (quantity_grams > 0),
   quantity_kg NUMERIC(10, 3) NOT NULL,
   unit_price_per_kg NUMERIC(10, 2),
+  original_unit_price NUMERIC(10, 2),
+  discount_amount NUMERIC(10, 2),
   is_price_configured BOOLEAN NOT NULL DEFAULT FALSE,
   line_total NUMERIC(10, 2)
 );

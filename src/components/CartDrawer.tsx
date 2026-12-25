@@ -1,7 +1,8 @@
 import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useLanguage } from '../i18n/LanguageContext';
-import { computeLineAmount, formatInr, formatPricePerKg, formatWeight } from '../utils/quantity';
+import { getDisplayProductName } from '../utils/productDisplay';
+import { formatInr, formatPricePerKg, formatWeight, getCartEntryPricing } from '../utils/quantity';
 
 export function CartDrawer() {
   const { t, language } = useLanguage();
@@ -79,13 +80,17 @@ export function CartDrawer() {
             </div>
           ) : (
             <ul className="space-y-4">
-              {enrichedCart.map(({ product, quantityGrams }) => {
-                const displayName = t.sweets.itemNames[product.id] ?? product.name;
-                const lineAmount = computeLineAmount(quantityGrams, product);
+              {enrichedCart.map((entry) => {
+                const { product, quantityGrams, optionId, quantity = 1 } = entry;
+                const baseName = t.sweets.itemNames[product.id] ?? product.name;
+                const displayName = getDisplayProductName(baseName, product.productType);
+                const pricing = getCartEntryPricing(product, entry);
+                const isPackage = product.productType === 'box' || product.productType === 'packet';
+                const lineAmount = pricing.lineSellingTotal;
 
                 return (
                   <li
-                    key={product.id}
+                    key={`${product.id}:${optionId || ''}`}
                     className="flex gap-3.5 rounded-2xl border border-gold/25 bg-surface p-3.5 shadow-xs"
                   >
                     <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-cream-light">
@@ -105,7 +110,7 @@ export function CartDrawer() {
                         </h3>
                         <button
                           type="button"
-                          onClick={() => removeFromCart(product.id)}
+                          onClick={() => removeFromCart(product.id, optionId)}
                           aria-label={`${t.phase2.remove} ${displayName}`}
                           className="cursor-pointer text-cocoa-light hover:text-burgundy"
                         >
@@ -114,7 +119,13 @@ export function CartDrawer() {
                       </div>
 
                       <p className="mt-0.5 text-[11px] font-medium text-gold-dark">
-                        {formatPricePerKg(product)}
+                        {isPackage
+                          ? `${pricing.optionLabel || 'Option'}${
+                              pricing.unitSellingPrice !== null
+                                ? ` · ${formatInr(pricing.unitSellingPrice)}`
+                                : ' · ₹XXXX'
+                            }`
+                          : formatPricePerKg(product)}
                       </p>
 
                       <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -122,9 +133,13 @@ export function CartDrawer() {
                           <button
                             type="button"
                             onClick={() =>
-                              quantityGrams <= 250
-                                ? removeFromCart(product.id)
-                                : setItemQuantity(product.id, quantityGrams - 250)
+                              isPackage
+                                ? quantity <= 1
+                                  ? removeFromCart(product.id, optionId)
+                                  : setItemQuantity(product.id, 1000, optionId, quantity - 1)
+                                : quantityGrams <= 250
+                                  ? removeFromCart(product.id)
+                                  : setItemQuantity(product.id, quantityGrams - 250)
                             }
                             aria-label="Decrease quantity"
                             className="cursor-pointer px-2.5 py-1 text-cocoa hover:text-burgundy"
@@ -132,11 +147,15 @@ export function CartDrawer() {
                             <Minus className="h-3 w-3" />
                           </button>
                           <span className="px-2 text-xs font-semibold text-cocoa">
-                            {formatWeight(quantityGrams, language)}
+                            {isPackage ? quantity : formatWeight(quantityGrams, language)}
                           </span>
                           <button
                             type="button"
-                            onClick={() => setItemQuantity(product.id, quantityGrams + 250)}
+                            onClick={() =>
+                              isPackage
+                                ? setItemQuantity(product.id, 1000, optionId, quantity + 1)
+                                : setItemQuantity(product.id, quantityGrams + 250)
+                            }
                             aria-label="Increase quantity"
                             className="cursor-pointer px-2.5 py-1 text-cocoa hover:text-burgundy"
                           >

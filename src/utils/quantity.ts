@@ -155,12 +155,76 @@ export function computeLineAmount(
   return getWeightPricing(product, grams).sellingPrice;
 }
 
+export function getCartEntryPricing(
+  product: CatalogProduct,
+  entry: { quantityGrams: number; optionId?: string; quantity?: number }
+): {
+  unitSellingPrice: number | null;
+  unitOriginalPrice: number | null;
+  discountPercent: number;
+  lineSellingTotal: number | null;
+  lineOriginalTotal: number | null;
+  lineDiscountTotal: number | null;
+  optionLabel: string | null;
+  optionDescription: string | null;
+} {
+  if (product.productType === 'box' || product.productType === 'packet') {
+    const opt = (product.options || []).find((o) => o.id === entry.optionId);
+    const qty = Math.max(1, Math.round(entry.quantity ?? 1));
+    if (!opt || !opt.isAvailable) {
+      return {
+        unitSellingPrice: null,
+        unitOriginalPrice: null,
+        discountPercent: 0,
+        lineSellingTotal: null,
+        lineOriginalTotal: null,
+        lineDiscountTotal: null,
+        optionLabel: opt?.optionName ?? null,
+        optionDescription: opt?.description ?? null,
+      };
+    }
+    const unitSell = opt.sellingPrice !== null && opt.sellingPrice > 0 ? opt.sellingPrice : null;
+    const disc = unitSell ? computeDiscountPercent(opt.originalPrice, unitSell) : 0;
+    const unitOrig = disc > 0 ? opt.originalPrice : null;
+    const lineSell = unitSell !== null ? Math.round(unitSell * qty * 100) / 100 : null;
+    const lineOrig = unitOrig !== null ? Math.round(unitOrig * qty * 100) / 100 : null;
+    const lineDisc =
+      lineSell !== null && lineOrig !== null ? Math.round((lineOrig - lineSell) * 100) / 100 : null;
+    return {
+      unitSellingPrice: unitSell,
+      unitOriginalPrice: unitOrig,
+      discountPercent: disc,
+      lineSellingTotal: lineSell,
+      lineOriginalTotal: lineOrig,
+      lineDiscountTotal: lineDisc,
+      optionLabel: opt.optionName,
+      optionDescription: opt.description ?? null,
+    };
+  }
+
+  const wp = getWeightPricing(product, entry.quantityGrams);
+  const lineDisc =
+    wp.sellingPrice !== null && wp.originalPrice !== null
+      ? Math.round((wp.originalPrice - wp.sellingPrice) * 100) / 100
+      : null;
+  return {
+    unitSellingPrice: wp.sellingPrice,
+    unitOriginalPrice: wp.originalPrice,
+    discountPercent: wp.discountPercent,
+    lineSellingTotal: wp.sellingPrice,
+    lineOriginalTotal: wp.originalPrice,
+    lineDiscountTotal: lineDisc,
+    optionLabel: formatWeight(entry.quantityGrams, 'en'),
+    optionDescription: null,
+  };
+}
+
 /**
  * Computes cart monetary totals ONLY when every item in the cart has a real configured price.
  * Never returns a fake ₹0 total while any item price is unconfigured.
  */
 export function computeCartSummary(
-  items: Array<{ product: CatalogProduct; quantityGrams: number }>,
+  items: Array<{ product: CatalogProduct; quantityGrams: number; optionId?: string; quantity?: number }>,
   discountPercent = 0,
   gstPercent = 0
 ): {
@@ -182,7 +246,7 @@ export function computeCartSummary(
 
   let subtotal = 0;
   for (const entry of items) {
-    const line = computeLineAmount(entry.quantityGrams, entry.product);
+    const line = getCartEntryPricing(entry.product, entry).lineSellingTotal;
     if (line === null) {
       return {
         allPricesConfigured: false,

@@ -31,9 +31,11 @@ import type {
   PaymentSettings,
   PaymentStatus,
   PickupSettings,
+  ProductType,
 } from '../types/phase2';
 import { prepareProductImageUpload } from '../utils/imageResize';
 import { formatTime12h } from '../utils/pickup';
+import { getDisplayProductName } from '../utils/productDisplay';
 import { computeDiscountPercent, formatInr, formatWeight } from '../utils/quantity';
 
 type AdminTab = 'home' | 'products' | 'add' | 'orders' | 'prices' | 'schedule' | 'settings';
@@ -59,9 +61,28 @@ function setTabToken(token: string): void {
   }
 }
 
+interface OptionDraft {
+  id?: string;
+  optionName: string;
+  description: string;
+  sellingPrice: string;
+  originalPrice: string;
+  isAvailable: boolean;
+}
+
+function defaultOptionsForType(type: 'box' | 'packet'): OptionDraft[] {
+  const label = type === 'box' ? 'Box' : 'Packet';
+  return [
+    { optionName: `Small ${label}`, description: '', sellingPrice: '', originalPrice: '', isAvailable: true },
+    { optionName: `Medium ${label}`, description: '', sellingPrice: '', originalPrice: '', isAvailable: true },
+    { optionName: `Large ${label}`, description: '', sellingPrice: '', originalPrice: '', isAvailable: true },
+  ];
+}
+
 interface ProductFormState {
   editingId: string | null;
   name: string;
+  productType: ProductType;
   description: string;
   image: string | null;
   isAvailable: boolean;
@@ -71,11 +92,13 @@ interface ProductFormState {
   originalPrice500g: string;
   price1kg: string;
   originalPrice1kg: string;
+  options: OptionDraft[];
 }
 
 const EMPTY_FORM: ProductFormState = {
   editingId: null,
   name: '',
+  productType: 'normal',
   description: '',
   image: null,
   isAvailable: true,
@@ -85,6 +108,7 @@ const EMPTY_FORM: ProductFormState = {
   originalPrice500g: '',
   price1kg: '',
   originalPrice1kg: '',
+  options: [],
 };
 
 function toStr(n: number | null | undefined): string {
@@ -335,6 +359,7 @@ export function AdminPage() {
     setForm({
       editingId: product.id,
       name: product.name,
+      productType: product.productType || 'normal',
       description: product.description || '',
       image: product.image,
       isAvailable: product.isAvailable,
@@ -344,6 +369,14 @@ export function AdminPage() {
       originalPrice500g: toStr(product.originalPrice500g),
       price1kg: toStr(product.price1kg ?? product.pricePerKg),
       originalPrice1kg: toStr(product.originalPrice1kg),
+      options: (product.options || []).map((o) => ({
+        id: o.id,
+        optionName: o.optionName,
+        description: o.description || '',
+        sellingPrice: toStr(o.sellingPrice),
+        originalPrice: toStr(o.originalPrice),
+        isAvailable: o.isAvailable,
+      })),
     });
     setTab('add');
   };
@@ -380,15 +413,30 @@ export function AdminPage() {
       const payload = {
         ...(form.editingId ? { id: form.editingId } : {}),
         name: cleanName,
+        productType: form.productType,
         description: form.description.trim() || null,
         image: form.image,
         isAvailable: form.isAvailable,
-        price250g: p250,
-        originalPrice250g: o250 && p250 ? o250 : null,
-        price500g: p500,
-        originalPrice500g: o500 && p500 ? o500 : null,
-        price1kg: p1k,
-        originalPrice1kg: o1k && p1k ? o1k : null,
+        price250g: form.productType === 'normal' ? p250 : null,
+        originalPrice250g: form.productType === 'normal' && o250 && p250 ? o250 : null,
+        price500g: form.productType === 'normal' ? p500 : null,
+        originalPrice500g: form.productType === 'normal' && o500 && p500 ? o500 : null,
+        price1kg: form.productType === 'normal' ? p1k : null,
+        originalPrice1kg: form.productType === 'normal' && o1k && p1k ? o1k : null,
+        options:
+          form.productType !== 'normal'
+            ? form.options
+                .filter((o) => o.optionName.trim())
+                .map((o, idx) => ({
+                  id: o.id,
+                  optionName: o.optionName.trim(),
+                  description: o.description.trim() || null,
+                  sellingPrice: parseNumOrNull(o.sellingPrice),
+                  originalPrice: parseNumOrNull(o.originalPrice),
+                  isAvailable: o.isAvailable,
+                  sortOrder: idx + 1,
+                }))
+            : [],
       };
 
       const res = await adminFetch('/api/admin-products', {
@@ -431,12 +479,22 @@ export function AdminPage() {
   const quickSaveTierPrices = async (
     product: CatalogProduct,
     patch: {
-      price250g: number | null;
-      originalPrice250g: number | null;
-      price500g: number | null;
-      originalPrice500g: number | null;
-      price1kg: number | null;
-      originalPrice1kg: number | null;
+      productType?: ProductType;
+      price250g?: number | null;
+      originalPrice250g?: number | null;
+      price500g?: number | null;
+      originalPrice500g?: number | null;
+      price1kg?: number | null;
+      originalPrice1kg?: number | null;
+      options?: Array<{
+        id?: string;
+        optionName: string;
+        description: string | null;
+        sellingPrice: number | null;
+        originalPrice: number | null;
+        isAvailable: boolean;
+        sortOrder: number;
+      }>;
     }
   ): Promise<boolean> => {
     const res = await adminFetch('/api/admin-products', {
@@ -734,6 +792,11 @@ export function AdminPage() {
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 { label: at.stats.totalProducts, val: products.length, go: 'products' as AdminTab },
+                {
+                  label: at.stats.productsWithoutPrices,
+                  val: products.filter((p) => !p.isPriceConfigured).length,
+                  go: 'prices' as AdminTab,
+                },
                 { label: at.stats.totalOrders, val: stats?.total ?? 0, go: 'orders' as AdminTab },
                 {
                   label: at.stats.awaitingConfirmation,
@@ -809,7 +872,9 @@ export function AdminPage() {
                   </div>
 
                   <div className="flex flex-1 flex-col p-5">
-                    <h3 className="font-serif text-lg font-bold text-burgundy">{p.name}</h3>
+                    <h3 className="font-serif text-lg font-bold text-burgundy">
+                      {getDisplayProductName(p.name, p.productType)}
+                    </h3>
                     {p.description && (
                       <p className="mt-1 line-clamp-2 text-xs text-cocoa-muted">{p.description}</p>
                     )}
@@ -817,7 +882,7 @@ export function AdminPage() {
                     <div className="mt-3 space-y-1 text-xs text-cocoa">
                       {!p.isPriceConfigured ? (
                         <p className="font-semibold text-gold-dark">{at.product.pricePending}</p>
-                      ) : (
+                      ) : p.productType === 'normal' ? (
                         <>
                           {p.price250g && <p>250 g: <strong>{formatInr(p.price250g)}</strong></p>}
                           {p.price500g && <p>500 g: <strong>{formatInr(p.price500g)}</strong></p>}
@@ -825,6 +890,15 @@ export function AdminPage() {
                             <p>1 kg: <strong>{formatInr((p.price1kg ?? p.pricePerKg)!)}</strong></p>
                           )}
                         </>
+                      ) : (
+                        (p.options || []).map((opt) => (
+                          <p key={opt.id}>
+                            {opt.optionName}:{' '}
+                            <strong>
+                              {opt.sellingPrice ? formatInr(opt.sellingPrice) : '₹XXXX'}
+                            </strong>
+                          </p>
+                        ))
                       )}
                     </div>
 
@@ -873,6 +947,53 @@ export function AdminPage() {
                 <p className="text-xs font-bold tracking-wide text-gold-dark uppercase">
                   {at.product.step1}
                 </p>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-cocoa">
+                    Product Type
+                  </label>
+                  <div className="grid grid-cols-3 gap-2.5">
+                    {(
+                      [
+                        { id: 'normal', label: 'NORMAL', sub: '250g / 500g / 1kg' },
+                        { id: 'box', label: 'BOX', sub: 'Small / Med / Large' },
+                        { id: 'packet', label: 'PACKET', sub: 'Small / Med / Large' },
+                      ] as const
+                    ).map((pt) => {
+                      const active = form.productType === pt.id;
+                      return (
+                        <button
+                          key={pt.id}
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              productType: pt.id,
+                              options:
+                                pt.id !== 'normal' && prev.options.length === 0
+                                  ? defaultOptionsForType(pt.id)
+                                  : prev.options,
+                            }))
+                          }
+                          className={`cursor-pointer rounded-2xl border p-3 text-left transition-all ${
+                            active
+                              ? 'border-burgundy bg-burgundy text-surface shadow-xs'
+                              : 'border-gold/40 bg-surface text-cocoa hover:border-burgundy/40'
+                          }`}
+                        >
+                          <p className="text-xs font-bold tracking-wider">{pt.label}</p>
+                          <p
+                            className={`mt-0.5 text-[11px] ${
+                              active ? 'text-gold-soft' : 'text-cocoa-muted'
+                            }`}
+                          >
+                            {pt.sub}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div>
                   <label className="mb-1 block text-sm font-semibold text-cocoa">
                     {at.product.nameLabel}
@@ -964,88 +1085,210 @@ export function AdminPage() {
                 <p className="text-xs text-cocoa-muted">{at.product.imageHint}</p>
               </div>
 
-              {/* STEPS 3, 4, 5 & 6: WEIGHT PRICING + OPTIONAL DISCOUNTS */}
-              <div className="space-y-4 rounded-2xl border border-gold/25 bg-cream-light p-4">
-                <p className="text-xs font-bold tracking-wide text-gold-dark uppercase">
-                  {at.product.step3} &middot; {at.product.step4} &middot; {at.product.step5}
-                </p>
-                <p className="text-xs text-cocoa-muted">{at.product.step6}</p>
+              {/* STEPS 3, 4, 5 & 6: NORMAL WEIGHT PRICING OR BOX/PACKET OPTIONS */}
+              {form.productType === 'normal' ? (
+                <div className="space-y-4 rounded-2xl border border-gold/25 bg-cream-light p-4">
+                  <p className="text-xs font-bold tracking-wide text-gold-dark uppercase">
+                    {at.product.step3} &middot; {at.product.step4} &middot; {at.product.step5}
+                  </p>
+                  <p className="text-xs text-cocoa-muted">{at.product.step6}</p>
 
-                {[
-                  {
-                    title: at.product.price250gLabel,
-                    sellKey: 'price250g' as const,
-                    origKey: 'originalPrice250g' as const,
-                    disc: previewDisc250g,
-                  },
-                  {
-                    title: at.product.price500gLabel,
-                    sellKey: 'price500g' as const,
-                    origKey: 'originalPrice500g' as const,
-                    disc: previewDisc500g,
-                  },
-                  {
-                    title: at.product.price1kgLabel,
-                    sellKey: 'price1kg' as const,
-                    origKey: 'originalPrice1kg' as const,
-                    disc: previewDisc1kg,
-                  },
-                ].map((tier) => (
-                  <div
-                    key={tier.sellKey}
-                    className="rounded-xl border border-gold/30 bg-surface p-3.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold text-burgundy">{tier.title}</p>
-                      {tier.disc > 0 && (
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-full bg-burgundy px-2.5 py-0.5 text-xs font-bold text-gold-soft">
-                            {tier.disc}
-                            {at.product.discountActive}
+                  {[
+                    {
+                      title: at.product.price250gLabel,
+                      sellKey: 'price250g' as const,
+                      origKey: 'originalPrice250g' as const,
+                      disc: previewDisc250g,
+                    },
+                    {
+                      title: at.product.price500gLabel,
+                      sellKey: 'price500g' as const,
+                      origKey: 'originalPrice500g' as const,
+                      disc: previewDisc500g,
+                    },
+                    {
+                      title: at.product.price1kgLabel,
+                      sellKey: 'price1kg' as const,
+                      origKey: 'originalPrice1kg' as const,
+                      disc: previewDisc1kg,
+                    },
+                  ].map((tier) => (
+                    <div
+                      key={tier.sellKey}
+                      className="rounded-xl border border-gold/30 bg-surface p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-burgundy">{tier.title}</p>
+                        {tier.disc > 0 && (
+                          <div className="flex items-center gap-2">
+                            <span className="rounded-full bg-burgundy px-2.5 py-0.5 text-xs font-bold text-gold-soft">
+                              {tier.disc}
+                              {at.product.discountActive}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setForm({ ...form, [tier.origKey]: '' })}
+                              className="cursor-pointer text-xs font-semibold text-burgundy underline"
+                            >
+                              {at.product.removeDiscount}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-cocoa">
+                            {at.product.offerPriceLabel}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={form[tier.sellKey]}
+                            onChange={(e) => setForm({ ...form, [tier.sellKey]: e.target.value })}
+                            placeholder="₹"
+                            className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-semibold text-cocoa-muted">
+                            {at.product.originalPriceLabel}
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step="1"
+                            value={form[tier.origKey]}
+                            onChange={(e) => setForm({ ...form, [tier.origKey]: e.target.value })}
+                            placeholder="Optional ₹"
+                            className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-2xl border border-gold/25 bg-cream-light p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold tracking-wide text-gold-dark uppercase">
+                      {form.productType === 'box' ? 'Box Options' : 'Packet Options'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          options: [
+                            ...prev.options,
+                            {
+                              optionName: '',
+                              description: '',
+                              sellingPrice: '',
+                              originalPrice: '',
+                              isAvailable: true,
+                            },
+                          ],
+                        }))
+                      }
+                      className="cursor-pointer rounded-full bg-burgundy px-3.5 py-1.5 text-xs font-bold text-surface"
+                    >
+                      + Add Option
+                    </button>
+                  </div>
+
+                  {form.options.map((opt, idx) => {
+                    const disc = computeDiscountPercent(
+                      parseNumOrNull(opt.originalPrice),
+                      parseNumOrNull(opt.sellingPrice)
+                    );
+                    return (
+                      <div
+                        key={idx}
+                        className="space-y-2 rounded-xl border border-gold/30 bg-surface p-3.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-burgundy">
+                            Option #{idx + 1} {disc > 0 ? `(${disc}% OFF)` : ''}
                           </span>
                           <button
                             type="button"
-                            onClick={() => setForm({ ...form, [tier.origKey]: '' })}
+                            onClick={() =>
+                              setForm((prev) => ({
+                                ...prev,
+                                options: prev.options.filter((_, i) => i !== idx),
+                              }))
+                            }
                             className="cursor-pointer text-xs font-semibold text-burgundy underline"
                           >
-                            {at.product.removeDiscount}
+                            Remove
                           </button>
                         </div>
-                      )}
-                    </div>
-                    <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-cocoa">
-                          {at.product.offerPriceLabel}
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="1"
-                          value={form[tier.sellKey]}
-                          onChange={(e) => setForm({ ...form, [tier.sellKey]: e.target.value })}
-                          placeholder="₹"
-                          className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                        />
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <input
+                            type="text"
+                            value={opt.optionName}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                options: prev.options.map((o, i) =>
+                                  i === idx ? { ...o, optionName: e.target.value } : o
+                                ),
+                              }))
+                            }
+                            placeholder="e.g. Small Box"
+                            className="rounded-xl border border-gold/40 bg-cream-light px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={opt.description}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                options: prev.options.map((o, i) =>
+                                  i === idx ? { ...o, description: e.target.value } : o
+                                ),
+                              }))
+                            }
+                            placeholder="Size/weight (e.g. 500 g)"
+                            className="rounded-xl border border-gold/40 bg-cream-light px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            value={opt.sellingPrice}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                options: prev.options.map((o, i) =>
+                                  i === idx ? { ...o, sellingPrice: e.target.value } : o
+                                ),
+                              }))
+                            }
+                            placeholder="Selling Price ₹"
+                            className="rounded-xl border border-gold/40 bg-cream-light px-3 py-2 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            value={opt.originalPrice}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                options: prev.options.map((o, i) =>
+                                  i === idx ? { ...o, originalPrice: e.target.value } : o
+                                ),
+                              }))
+                            }
+                            placeholder="Original Price ₹ (Optional)"
+                            className="rounded-xl border border-gold/40 bg-cream-light px-3 py-2 text-xs"
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-cocoa-muted">
-                          {at.product.originalPriceLabel}
-                        </label>
-                        <input
-                          type="number"
-                          min={0}
-                          step="1"
-                          value={form[tier.origKey]}
-                          onChange={(e) => setForm({ ...form, [tier.origKey]: e.target.value })}
-                          placeholder="Optional ₹"
-                          className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* STEP 8: ACTIONS */}
               <div className="space-y-2 pt-2">
@@ -1119,7 +1362,10 @@ export function AdminPage() {
                   </div>
                   <div className="p-5">
                     <h3 className="font-serif text-lg font-semibold text-burgundy">
-                      {form.name.trim() || at.product.namePlaceholder}
+                      {getDisplayProductName(
+                        form.name.trim() || at.product.namePlaceholder,
+                        form.productType
+                      )}
                     </h3>
                     {form.description.trim() && (
                       <p className="mt-1 text-xs text-cocoa-muted">{form.description.trim()}</p>
@@ -1243,7 +1489,11 @@ export function AdminPage() {
                           key={idx}
                           className="rounded-full border border-gold/30 bg-cream-light px-3 py-1.5 font-medium"
                         >
-                          {it.productName} ({formatWeight(it.quantityGrams, adminLang)})
+                          {it.productName} (
+                          {it.productType === 'box' || it.productType === 'packet'
+                            ? `${it.selectedOption || 'Option'} × ${it.quantity ?? 1}`
+                            : formatWeight(it.quantityGrams, adminLang)}
+                          )
                         </span>
                       ))}
                       <span className="ml-auto text-sm font-bold text-burgundy">
@@ -1385,6 +1635,21 @@ export function AdminPage() {
                   value={localPickup.slotIntervalMinutes}
                   onChange={(e) =>
                     setLocalPickup({ ...localPickup, slotIntervalMinutes: Number(e.target.value) })
+                  }
+                  className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold">
+                  {at.schedule.maxOrdersPerSlot}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={localPickup.maxOrdersPerSlot ?? 20}
+                  onChange={(e) =>
+                    setLocalPickup({ ...localPickup, maxOrdersPerSlot: Number(e.target.value) })
                   }
                   className="w-full rounded-xl border border-gold/40 bg-cream-light px-3 py-2.5 text-sm"
                 />
@@ -1673,31 +1938,63 @@ function QuickPriceRow({
   onSave: (
     product: CatalogProduct,
     patch: {
-      price250g: number | null;
-      originalPrice250g: number | null;
-      price500g: number | null;
-      originalPrice500g: number | null;
-      price1kg: number | null;
-      originalPrice1kg: number | null;
+      productType?: ProductType;
+      price250g?: number | null;
+      originalPrice250g?: number | null;
+      price500g?: number | null;
+      originalPrice500g?: number | null;
+      price1kg?: number | null;
+      originalPrice1kg?: number | null;
+      options?: Array<{
+        id?: string;
+        optionName: string;
+        description: string | null;
+        sellingPrice: number | null;
+        originalPrice: number | null;
+        isAvailable: boolean;
+        sortOrder: number;
+      }>;
     }
   ) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pType, setPType] = useState<ProductType>(product.productType || 'normal');
   const [p250, setP250] = useState(toStr(product.price250g));
   const [o250, setO250] = useState(toStr(product.originalPrice250g));
   const [p500, setP500] = useState(toStr(product.price500g));
   const [o500, setO500] = useState(toStr(product.originalPrice500g));
   const [p1k, setP1k] = useState(toStr(product.price1kg ?? product.pricePerKg));
   const [o1k, setO1k] = useState(toStr(product.originalPrice1kg));
+  const [opts, setOpts] = useState<OptionDraft[]>(() =>
+    (product.options || []).map((o) => ({
+      id: o.id,
+      optionName: o.optionName,
+      description: o.description || '',
+      sellingPrice: toStr(o.sellingPrice),
+      originalPrice: toStr(o.originalPrice),
+      isAvailable: o.isAvailable,
+    }))
+  );
 
   useEffect(() => {
+    setPType(product.productType || 'normal');
     setP250(toStr(product.price250g));
     setO250(toStr(product.originalPrice250g));
     setP500(toStr(product.price500g));
     setO500(toStr(product.originalPrice500g));
     setP1k(toStr(product.price1kg ?? product.pricePerKg));
     setO1k(toStr(product.originalPrice1kg));
+    setOpts(
+      (product.options || []).map((o) => ({
+        id: o.id,
+        optionName: o.optionName,
+        description: o.description || '',
+        sellingPrice: toStr(o.sellingPrice),
+        originalPrice: toStr(o.originalPrice),
+        isAvailable: o.isAvailable,
+      }))
+    );
   }, [product]);
 
   const saved1kg = product.price1kg ?? product.pricePerKg ?? null;
@@ -1711,12 +2008,27 @@ function QuickPriceRow({
     setSaving(true);
     try {
       const ok = await onSave(product, {
-        price250g: parseNumOrNull(p250),
-        originalPrice250g: parseNumOrNull(o250),
-        price500g: parseNumOrNull(p500),
-        originalPrice500g: parseNumOrNull(o500),
-        price1kg: parseNumOrNull(p1k),
-        originalPrice1kg: parseNumOrNull(o1k),
+        productType: pType,
+        price250g: pType === 'normal' ? parseNumOrNull(p250) : null,
+        originalPrice250g: pType === 'normal' ? parseNumOrNull(o250) : null,
+        price500g: pType === 'normal' ? parseNumOrNull(p500) : null,
+        originalPrice500g: pType === 'normal' ? parseNumOrNull(o500) : null,
+        price1kg: pType === 'normal' ? parseNumOrNull(p1k) : null,
+        originalPrice1kg: pType === 'normal' ? parseNumOrNull(o1k) : null,
+        options:
+          pType !== 'normal'
+            ? opts
+                .filter((o) => o.optionName.trim())
+                .map((o, idx) => ({
+                  id: o.id,
+                  optionName: o.optionName.trim(),
+                  description: o.description.trim() || null,
+                  sellingPrice: parseNumOrNull(o.sellingPrice),
+                  originalPrice: parseNumOrNull(o.originalPrice),
+                  isAvailable: o.isAvailable,
+                  sortOrder: idx + 1,
+                }))
+            : [],
       });
       if (ok) setEditing(false);
     } finally {
@@ -1736,7 +2048,9 @@ function QuickPriceRow({
             />
           )}
           <div>
-            <p className="font-serif text-lg font-bold text-burgundy">{product.name}</p>
+            <p className="font-serif text-lg font-bold text-burgundy">
+              {getDisplayProductName(product.name, product.productType)}
+            </p>
             <p className="text-[11px] text-cocoa-muted">
               {at.product.lastUpdated}: {updatedLabel}
             </p>
@@ -1763,7 +2077,7 @@ function QuickPriceRow({
           </p>
           {!product.isPriceConfigured ? (
             <p className="text-sm font-semibold text-cocoa-muted">{at.product.noPriceSet}</p>
-          ) : (
+          ) : product.productType === 'normal' ? (
             <div className="grid gap-2.5 sm:grid-cols-3">
               {[
                 { label: '250 g', sell: product.price250g ?? null, orig: product.originalPrice250g ?? null },
@@ -1800,51 +2114,185 @@ function QuickPriceRow({
                 );
               })}
             </div>
+          ) : (
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              {(product.options || []).map((opt) => {
+                const disc = computeDiscountPercent(opt.originalPrice, opt.sellingPrice);
+                return (
+                  <div
+                    key={opt.id}
+                    className="flex items-center justify-between rounded-xl border border-gold/25 bg-cream-light px-3.5 py-2.5 text-sm"
+                  >
+                    <span className="font-semibold text-cocoa">{opt.optionName}:</span>
+                    <div className="flex items-baseline gap-1.5">
+                      {opt.sellingPrice && opt.sellingPrice > 0 ? (
+                        <>
+                          {disc > 0 && opt.originalPrice && (
+                            <span className="text-xs text-cocoa-muted line-through">
+                              {formatInr(opt.originalPrice)}
+                            </span>
+                          )}
+                          <span className="font-bold text-burgundy">
+                            {formatInr(opt.sellingPrice)}
+                          </span>
+                          {disc > 0 && (
+                            <span className="rounded-full bg-burgundy px-2 py-0.5 text-[10px] font-bold text-gold-soft">
+                              {disc}% OFF
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-cocoa-muted">—</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       ) : (
         <div className="mt-4 space-y-3 border-t border-gold/20 pt-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              { label: '250 g', sell: p250, setSell: setP250, orig: o250, setOrig: setO250 },
-              { label: '500 g', sell: p500, setSell: setP500, orig: o500, setOrig: setO500 },
-              { label: '1 kg', sell: p1k, setSell: setP1k, orig: o1k, setOrig: setO1k },
-            ].map((tier) => {
-              const disc = computeDiscountPercent(
-                parseNumOrNull(tier.orig),
-                parseNumOrNull(tier.sell)
-              );
-              return (
-                <div
-                  key={tier.label}
-                  className="rounded-xl border border-gold/30 bg-cream-light p-3"
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-burgundy">
-                    <span>{tier.label}</span>
-                    {disc > 0 && <span>{disc}% OFF</span>}
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      value={tier.sell}
-                      onChange={(e) => tier.setSell(e.target.value)}
-                      placeholder="Price ₹"
-                      className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={tier.orig}
-                      onChange={(e) => tier.setOrig(e.target.value)}
-                      placeholder="Orig ₹"
-                      className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
-                    />
-                  </div>
-                </div>
-              );
-            })}
+          <div className="flex gap-2">
+            {(['normal', 'box', 'packet'] as const).map((pt) => (
+              <button
+                key={pt}
+                type="button"
+                onClick={() => {
+                  setPType(pt);
+                  if (pt !== 'normal' && opts.length === 0) {
+                    setOpts(defaultOptionsForType(pt));
+                  }
+                }}
+                className={`cursor-pointer rounded-xl px-4 py-2 text-xs font-bold uppercase ${
+                  pType === pt
+                    ? 'bg-burgundy text-surface'
+                    : 'border border-gold/40 bg-cream-light text-cocoa'
+                }`}
+              >
+                {pt}
+              </button>
+            ))}
           </div>
+
+          {pType === 'normal' ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                { label: '250 g', sell: p250, setSell: setP250, orig: o250, setOrig: setO250 },
+                { label: '500 g', sell: p500, setSell: setP500, orig: o500, setOrig: setO500 },
+                { label: '1 kg', sell: p1k, setSell: setP1k, orig: o1k, setOrig: setO1k },
+              ].map((tier) => {
+                const disc = computeDiscountPercent(
+                  parseNumOrNull(tier.orig),
+                  parseNumOrNull(tier.sell)
+                );
+                return (
+                  <div
+                    key={tier.label}
+                    className="rounded-xl border border-gold/30 bg-cream-light p-3"
+                  >
+                    <div className="flex items-center justify-between text-xs font-bold text-burgundy">
+                      <span>{tier.label}</span>
+                      {disc > 0 && <span>{disc}% OFF</span>}
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={tier.sell}
+                        onChange={(e) => tier.setSell(e.target.value)}
+                        placeholder="Price ₹"
+                        className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={tier.orig}
+                        onChange={(e) => tier.setOrig(e.target.value)}
+                        placeholder="Orig ₹"
+                        className="w-full rounded-lg border border-gold/40 bg-surface px-2.5 py-2 text-xs"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {opts.map((o, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-2 rounded-xl border border-gold/30 bg-cream-light p-2.5 sm:grid-cols-4"
+                >
+                  <input
+                    type="text"
+                    value={o.optionName}
+                    onChange={(e) =>
+                      setOpts((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, optionName: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Option name"
+                    className="rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={o.description}
+                    onChange={(e) =>
+                      setOpts((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Size/weight"
+                    className="rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={o.sellingPrice}
+                    onChange={(e) =>
+                      setOpts((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, sellingPrice: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Price ₹"
+                    className="rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={o.originalPrice}
+                    onChange={(e) =>
+                      setOpts((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, originalPrice: e.target.value } : x))
+                      )
+                    }
+                    placeholder="Orig ₹"
+                    className="rounded-lg border border-gold/40 bg-surface px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setOpts((prev) => [
+                    ...prev,
+                    {
+                      optionName: '',
+                      description: '',
+                      sellingPrice: '',
+                      originalPrice: '',
+                      isAvailable: true,
+                    },
+                  ])
+                }
+                className="cursor-pointer rounded-full border border-burgundy/40 px-4 py-1.5 text-xs font-semibold text-burgundy"
+              >
+                + Add Option
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"

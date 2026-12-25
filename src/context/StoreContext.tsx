@@ -23,9 +23,11 @@ function fallbackProducts(): CatalogProduct[] {
   return MENU_ITEMS.map((item, idx) => ({
     id: item.id,
     name: item.name,
+    productType: 'normal',
     image: item.image,
     isPlaceholder: item.isPlaceholder,
     pricePerKg: null,
+    options: [],
     isPriceConfigured: false,
     isAvailable: true,
     sortOrder: idx + 1,
@@ -61,12 +63,17 @@ interface StoreContextValue {
   cart: CartItem[];
   drawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  addToCart: (productId: string, quantityGrams: number) => void;
-  setItemQuantity: (productId: string, quantityGrams: number) => void;
-  removeFromCart: (productId: string) => void;
+  addToCart: (productId: string, quantityGrams: number, optionId?: string, quantity?: number) => void;
+  setItemQuantity: (productId: string, quantityGrams: number, optionId?: string, quantity?: number) => void;
+  removeFromCart: (productId: string, optionId?: string) => void;
   clearCart: () => void;
   cartCount: number;
-  enrichedCart: Array<{ product: CatalogProduct; quantityGrams: number }>;
+  enrichedCart: Array<{
+    product: CatalogProduct;
+    quantityGrams: number;
+    optionId?: string;
+    quantity?: number;
+  }>;
   cartSummary: ReturnType<typeof computeCartSummary>;
 
   routePath: string;
@@ -166,31 +173,56 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, [cart]);
 
-  const addToCart = useCallback((productId: string, quantityGrams: number) => {
-    const safeGrams = Math.max(MIN_GRAMS, Math.min(MAX_GRAMS, Math.round(quantityGrams)));
-    setCart((prev) => {
-      const idx = prev.findIndex((i) => i.productId === productId);
-      if (idx === -1) return [...prev, { productId, quantityGrams: safeGrams }];
-      const next = [...prev];
-      next[idx] = {
-        ...next[idx],
-        quantityGrams: Math.min(MAX_GRAMS, next[idx].quantityGrams + safeGrams),
-      };
-      return next;
-    });
-  }, []);
+  const addToCart = useCallback(
+    (productId: string, quantityGrams: number, optionId?: string, quantity = 1) => {
+      const safeGrams = Math.max(MIN_GRAMS, Math.min(MAX_GRAMS, Math.round(quantityGrams)));
+      const safeQty = Math.max(1, Math.min(100, Math.round(quantity)));
+      setCart((prev) => {
+        const idx = prev.findIndex(
+          (i) => i.productId === productId && (i.optionId || '') === (optionId || '')
+        );
+        if (idx === -1) {
+          return [...prev, { productId, quantityGrams: safeGrams, optionId, quantity: safeQty }];
+        }
+        const next = [...prev];
+        if (optionId) {
+          next[idx] = {
+            ...next[idx],
+            quantity: Math.min(100, (next[idx].quantity ?? 1) + safeQty),
+          };
+        } else {
+          next[idx] = {
+            ...next[idx],
+            quantityGrams: Math.min(MAX_GRAMS, next[idx].quantityGrams + safeGrams),
+          };
+        }
+        return next;
+      });
+    },
+    []
+  );
 
-  const setItemQuantity = useCallback((productId: string, quantityGrams: number) => {
-    const safeGrams = Math.max(MIN_GRAMS, Math.min(MAX_GRAMS, Math.round(quantityGrams)));
+  const setItemQuantity = useCallback(
+    (productId: string, quantityGrams: number, optionId?: string, quantity?: number) => {
+      const safeGrams = Math.max(MIN_GRAMS, Math.min(MAX_GRAMS, Math.round(quantityGrams)));
+      const safeQty = quantity !== undefined ? Math.max(1, Math.min(100, Math.round(quantity))) : undefined;
+      setCart((prev) =>
+        prev.map((item) =>
+          item.productId === productId && (item.optionId || '') === (optionId || '')
+            ? { ...item, quantityGrams: safeGrams, ...(safeQty !== undefined ? { quantity: safeQty } : {}) }
+            : item
+        )
+      );
+    },
+    []
+  );
+
+  const removeFromCart = useCallback((productId: string, optionId?: string) => {
     setCart((prev) =>
-      prev.map((item) =>
-        item.productId === productId ? { ...item, quantityGrams: safeGrams } : item
+      prev.filter(
+        (item) => !(item.productId === productId && (item.optionId || '') === (optionId || ''))
       )
     );
-  }, []);
-
-  const removeFromCart = useCallback((productId: string) => {
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
   }, []);
 
   const clearCart = useCallback(() => {
@@ -202,9 +234,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return cart
       .map((item) => {
         const product = map.get(item.productId);
-        return product ? { product, quantityGrams: item.quantityGrams } : null;
+        return product
+          ? {
+              product,
+              quantityGrams: item.quantityGrams,
+              optionId: item.optionId,
+              quantity: item.quantity ?? 1,
+            }
+          : null;
       })
-      .filter((x): x is { product: CatalogProduct; quantityGrams: number } => x !== null);
+      .filter(
+        (
+          x
+        ): x is {
+          product: CatalogProduct;
+          quantityGrams: number;
+          optionId: string | undefined;
+          quantity: number;
+        } => x !== null
+      );
   }, [cart, products]);
 
   const cartSummary = useMemo(

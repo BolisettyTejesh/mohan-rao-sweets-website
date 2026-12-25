@@ -2,10 +2,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAdminAuthenticated } from '../server/lib/auth.js';
 import { dbCreateProduct, dbDeleteProduct, dbUpdateProduct } from '../server/lib/db.js';
 import { getQueryParam, handleApiError, readJsonBody, sendJson } from '../server/lib/http.js';
+import type { ProductOptionInput } from '../server/lib/supabaseRest.js';
+import type { ProductType } from '../src/types/phase2.js';
 
 interface ProductRequestBody {
   id?: string;
   name?: string;
+  productType?: ProductType;
   description?: string | null;
   image?: string | null;
   pricePerKg?: number | null;
@@ -15,8 +18,38 @@ interface ProductRequestBody {
   originalPrice500g?: number | null;
   price1kg?: number | null;
   originalPrice1kg?: number | null;
+  options?: ProductOptionInput[];
   isPriceConfigured?: boolean;
   isAvailable?: boolean;
+}
+
+function validateProductOptions(
+  rawOptions: ProductOptionInput[] | undefined
+): { ok: true; options?: ProductOptionInput[] } | { ok: false; err: string } {
+  if (rawOptions === undefined) return { ok: true, options: undefined };
+  if (!Array.isArray(rawOptions)) return { ok: false, err: 'Options must be an array.' };
+  const cleaned: ProductOptionInput[] = [];
+  for (let i = 0; i < rawOptions.length; i++) {
+    const o = rawOptions[i];
+    const optName = (o.optionName || '').trim();
+    if (!optName) return { ok: false, err: `Option #${i + 1} name is required.` };
+    const sellCheck = parseOptionalPrice(o.sellingPrice, `${optName} selling price`);
+    if (!sellCheck.ok) return sellCheck;
+    const origCheck = parseOptionalPrice(o.originalPrice, `${optName} original price`);
+    if (!origCheck.ok) return origCheck;
+    const discErr = validateDiscountPair(sellCheck.val, origCheck.val, optName);
+    if (discErr) return { ok: false, err: discErr };
+    cleaned.push({
+      id: o.id,
+      optionName: optName,
+      description: o.description?.trim() || null,
+      sellingPrice: sellCheck.val ?? null,
+      originalPrice: origCheck.val ?? null,
+      isAvailable: o.isAvailable ?? true,
+      sortOrder: o.sortOrder ?? i + 1,
+    });
+  }
+  return { ok: true, options: cleaned };
 }
 
 function parseOptionalPrice(value: unknown, label: string): { ok: true; val: number | null | undefined } | { ok: false; err: string } {
@@ -89,8 +122,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
       }
 
+      const optCheck = validateProductOptions(body.options);
+      if (!optCheck.ok) {
+        sendJson(res, 400, { error: optCheck.err });
+        return;
+      }
+
+      const productType: ProductType =
+        body.productType === 'box' || body.productType === 'packet' ? body.productType : 'normal';
+
       const created = await dbCreateProduct({
         name,
+        productType,
         description: body.description,
         image,
         price250g: (p250 as { val: number | null | undefined }).val ?? null,
@@ -99,6 +142,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         originalPrice500g: (o500 as { val: number | null | undefined }).val ?? null,
         price1kg: (p1k as { val: number | null | undefined }).val ?? null,
         originalPrice1kg: (o1k as { val: number | null | undefined }).val ?? null,
+        options: optCheck.options,
         isAvailable: body.isAvailable ?? true,
       });
       sendJson(res, 201, { product: created });
@@ -139,9 +183,21 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         return;
       }
 
+      const optCheck = validateProductOptions(body.options);
+      if (!optCheck.ok) {
+        sendJson(res, 400, { error: optCheck.err });
+        return;
+      }
+
+      const nextType: ProductType | undefined =
+        body.productType === 'normal' || body.productType === 'box' || body.productType === 'packet'
+          ? body.productType
+          : undefined;
+
       const updated = await dbUpdateProduct({
         id,
         name: body.name,
+        productType: nextType,
         description: body.description,
         image: body.image,
         price250g: (p250 as { val: number | null | undefined }).val,
@@ -150,6 +206,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         originalPrice500g: (o500 as { val: number | null | undefined }).val,
         price1kg: (p1k as { val: number | null | undefined }).val,
         originalPrice1kg: (o1k as { val: number | null | undefined }).val,
+        options: optCheck.options,
         isPriceConfigured: body.isPriceConfigured,
         isAvailable: body.isAvailable,
       });
