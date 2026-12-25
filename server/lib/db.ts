@@ -27,6 +27,7 @@ import {
   sbAdminUpdateOrder,
   sbAdminUpdatePaymentSettings,
   sbAdminUpdatePickupSettings,
+  sbCleanupExpiredCompletedOrders,
   sbCreateOrder,
   sbGetCatalog,
   sbGetOrderForCustomer,
@@ -192,10 +193,12 @@ async function ensurePgSchemaAndSeed(sql: ReturnType<typeof neon>): Promise<void
           gst_amount NUMERIC(10, 2),
           final_total NUMERIC(10, 2),
           upi_reference TEXT,
+          completed_at TIMESTAMPTZ,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ`;
       await sql`
         CREATE TABLE IF NOT EXISTS order_items (
           id SERIAL PRIMARY KEY,
@@ -433,6 +436,7 @@ export async function dbCreateOrder(params: {
       gstAmount: params.gstAmount,
       finalTotal: params.finalTotal,
       upiReference: null,
+      completedAt: null,
       createdAt: now,
       updatedAt: now,
       items: params.items,
@@ -649,14 +653,22 @@ export async function dbAdminUpdateOrder(params: {
   const sb = getSupabaseRestConfig();
   if (sb) return sbAdminUpdateOrder(sb, params);
 
+  const nowIso = new Date().toISOString();
   const sql = getSql();
   if (!sql) {
     const store = readLocalStore();
     const target = store.orders.find((o) => o.orderId === params.orderId);
     if (!target) return null;
-    if (params.orderStatus) target.orderStatus = params.orderStatus;
+    if (params.orderStatus !== undefined) {
+      target.orderStatus = params.orderStatus;
+      if (params.orderStatus === 'collected_completed') {
+        target.completedAt = target.completedAt || nowIso;
+      } else {
+        target.completedAt = null;
+      }
+    }
     if (params.paymentStatus) target.paymentStatus = params.paymentStatus;
-    target.updatedAt = new Date().toISOString();
+    target.updatedAt = nowIso;
     writeLocalStore(store);
     return target;
   }
@@ -667,17 +679,89 @@ export async function dbAdminUpdateOrder(params: {
   const cur = existing[0];
   const nextOrderStatus = params.orderStatus ?? String(cur.order_status);
   const nextPaymentStatus = params.paymentStatus ?? String(cur.payment_status);
+  let nextCompletedAt: string | null = cur.completed_at ? new Date(String(cur.completed_at)).toISOString() : null;
+  if (params.orderStatus !== undefined) {
+    if (params.orderStatus === 'collected_completed') {
+      nextCompletedAt = nextCompletedAt || nowIso;
+    } else {
+      nextCompletedAt = null;
+    }
+  }
 
   const updated = (await sql`
     UPDATE orders
     SET order_status = ${nextOrderStatus},
         payment_status = ${nextPaymentStatus},
+        completed_at = ${nextCompletedAt},
         updated_at = NOW()
     WHERE order_id = ${params.orderId}
     RETURNING *
   `) as Record<string, unknown>[];
   const itemRows = (await sql`SELECT * FROM order_items WHERE order_id = ${params.orderId} ORDER BY id ASC`) as Record<string, unknown>[];
   return mapPgOrder(updated[0], itemRows.map(mapPgOrderItem));
+}
+
+export async function dbCleanupExpiredCompletedOrders(
+  nowIso?: string
+): Promise<{ deletedCount: number; ranAt: string }> {
+  const sb = getSupabaseRestConfig();
+  if (sb) return sbCleanupExpiredCompletedOrders(sb, nowIso);
+
+  const ranAtDate = nowIso ? new Date(nowIso) : new Date();
+  const cutoffMs = ranAtDate.getTime() - 48 * 60 * 60 * 1000;
+  const cutoffIso = new Date(cutoffMs).toISOString();
+
+  const sql = getSql();
+  if (!sql) {
+    const store = readLocalStore();
+    const beforeCount = store.orders.length;
+    const keptOrders: OrderRecord[] = [];
+    const removedIds = new Set<string>();
+
+    for (const ord of store.orders) {
+      const isCompleted = ord.orderStatus === 'collected_completed';
+      const hasCompletedAt = Boolean(ord.completedAt);
+      const isRefundProtected =
+        ord.paymentStatus === 'refund_pending' || ord.paymentStatus === 'refunded';
+      const isExpired = hasCompletedAt && new Date(ord.completedAt!).getTime() <= cutoffMs;
+
+      if (isCompleted && isExpired && !isRefundProtected) {
+        removedIds.add(ord.orderId);
+      } else {
+        keptOrders.push(ord);
+      }
+    }
+
+    if (removedIds.size > 0) {
+      store.orders = keptOrders;
+      for (const [idemKey, oid] of Object.entries(store.idempotencyMap)) {
+        if (removedIds.has(oid)) {
+          delete store.idempotencyMap[idemKey];
+        }
+      }
+      writeLocalStore(store);
+    }
+
+    return {
+      deletedCount: beforeCount - keptOrders.length,
+      ranAt: ranAtDate.toISOString(),
+    };
+  }
+
+  await ensurePgSchemaAndSeed(sql);
+  const deletedRows = (await sql`
+    DELETE FROM orders
+    WHERE order_status = 'collected_completed'
+      AND completed_at IS NOT NULL
+      AND completed_at <= ${cutoffIso}::timestamptz
+      AND payment_status NOT IN ('refund_pending', 'refunded')
+    RETURNING order_id
+  `) as Record<string, unknown>[];
+
+  return {
+    deletedCount: deletedRows.length,
+    ranAt: ranAtDate.toISOString(),
+  };
 }
 
 export async function dbAdminUpdatePickupSettings(settings: PickupSettings): Promise<PickupSettings> {

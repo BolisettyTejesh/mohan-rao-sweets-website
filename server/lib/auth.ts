@@ -3,6 +3,55 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const COOKIE_NAME = 'mrs_admin_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const RATE_LIMIT_MAX_FAILURES = 5;
+
+interface RateLimitEntry {
+  failures: number;
+  resetAt: number;
+}
+
+const loginFailuresByIp = new Map<string, RateLimitEntry>();
+
+export function getClientIp(req: IncomingMessage): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const raw = Array.isArray(fwd) ? fwd[0] : fwd;
+  if (raw && raw.trim()) {
+    return raw.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSeconds: number } {
+  const now = Date.now();
+  const entry = loginFailuresByIp.get(ip);
+  if (!entry) return { allowed: true, retryAfterSeconds: 0 };
+  if (now >= entry.resetAt) {
+    loginFailuresByIp.delete(ip);
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  if (entry.failures >= RATE_LIMIT_MAX_FAILURES) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+export function recordFailedLogin(ip: string): void {
+  const now = Date.now();
+  const entry = loginFailuresByIp.get(ip);
+  if (!entry || now >= entry.resetAt) {
+    loginFailuresByIp.set(ip, { failures: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+  } else {
+    entry.failures += 1;
+  }
+}
+
+export function clearFailedLogins(ip: string): void {
+  loginFailuresByIp.delete(ip);
+}
 
 function getSecret(): string | null {
   const explicit = process.env.ADMIN_SESSION_SECRET?.trim();
@@ -89,5 +138,8 @@ export function setAdminSessionCookie(res: ServerResponse, token: string): void 
 }
 
 export function clearAdminSessionCookie(res: ServerResponse): void {
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+  const isProd = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  const attrs = [`${COOKIE_NAME}=`, 'HttpOnly', 'SameSite=Lax', 'Path=/', 'Max-Age=0'];
+  if (isProd) attrs.push('Secure');
+  res.setHeader('Set-Cookie', attrs.join('; '));
 }

@@ -95,6 +95,7 @@ export interface OrderRecord {
   gstAmount: number | null;
   finalTotal: number | null;
   upiReference: string | null;
+  completedAt: string | null;
   createdAt: string;
   updatedAt: string;
   items: OrderItemRecord[];

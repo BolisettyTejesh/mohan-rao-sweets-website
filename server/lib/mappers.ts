@@ -76,6 +76,7 @@ export function mapPgOrder(row: Record<string, unknown>, items: OrderItemRecord[
     finalTotal:
       row.final_total !== null && row.final_total !== undefined ? Number(row.final_total) : null,
     upiReference: row.upi_reference ? String(row.upi_reference) : null,
+    completedAt: row.completed_at ? new Date(String(row.completed_at)).toISOString() : null,
     createdAt: new Date(String(row.created_at)).toISOString(),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
     items,

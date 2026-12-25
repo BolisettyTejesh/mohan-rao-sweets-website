@@ -339,6 +339,17 @@ export async function sbAdminUpdateOrder(
   if (existing.length === 0) return null;
   const cur = existing[0];
 
+  const nextOrderStatus = params.orderStatus ?? String(cur.order_status);
+  const nowIso = new Date().toISOString();
+  let nextCompletedAt: string | null = cur.completed_at ? String(cur.completed_at) : null;
+  if (params.orderStatus !== undefined) {
+    if (params.orderStatus === 'collected_completed') {
+      nextCompletedAt = nextCompletedAt || nowIso;
+    } else {
+      nextCompletedAt = null;
+    }
+  }
+
   const updated = await sbFetch<Record<string, unknown>[]>(
     cfg,
     `orders?order_id=eq.${encodeURIComponent(params.orderId)}`,
@@ -346,9 +357,10 @@ export async function sbAdminUpdateOrder(
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
-        order_status: params.orderStatus ?? String(cur.order_status),
+        order_status: nextOrderStatus,
         payment_status: params.paymentStatus ?? String(cur.payment_status),
-        updated_at: new Date().toISOString(),
+        completed_at: nextCompletedAt,
+        updated_at: nowIso,
       }),
     }
   );
@@ -357,6 +369,30 @@ export async function sbAdminUpdateOrder(
     `order_items?order_id=eq.${encodeURIComponent(params.orderId)}&select=*&order=id.asc`
   );
   return mapPgOrder(updated[0], itemRows.map(mapPgOrderItem));
+}
+
+export async function sbCleanupExpiredCompletedOrders(
+  cfg: SupabaseRestConfig,
+  nowIso?: string
+): Promise<{ deletedCount: number; ranAt: string }> {
+  const ranAtDate = nowIso ? new Date(nowIso) : new Date();
+  const cutoffIso = new Date(ranAtDate.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+  const deleted = await sbFetch<Record<string, unknown>[]>(
+    cfg,
+    `orders?order_status=eq.collected_completed&completed_at=not.is.null&completed_at=lte.${encodeURIComponent(
+      cutoffIso
+    )}&payment_status=not.in.(refund_pending,refunded)`,
+    {
+      method: 'DELETE',
+      headers: { Prefer: 'return=representation' },
+    }
+  );
+
+  return {
+    deletedCount: Array.isArray(deleted) ? deleted.length : 0,
+    ranAt: ranAtDate.toISOString(),
+  };
 }
 
 export async function sbAdminUpdatePickupSettings(

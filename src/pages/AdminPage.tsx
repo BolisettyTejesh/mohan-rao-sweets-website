@@ -48,6 +48,32 @@ const ALL_PAYMENT_STATUSES: PaymentStatus[] = [
   'refunded',
 ];
 
+const RETENTION_MS = 48 * 60 * 60 * 1000;
+
+function getRetentionInfo(completedAt: string) {
+  const completedMs = new Date(completedAt).getTime();
+  const deleteAtMs = completedMs + RETENTION_MS;
+  const remainingMs = deleteAtMs - Date.now();
+  const completedLabel = new Date(completedMs).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  const deleteLabel = new Date(deleteAtMs).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  let remainingLabel: string;
+  if (remainingMs <= 0) {
+    remainingLabel = 'Scheduled for next cleanup';
+  } else {
+    const totalMinutes = Math.floor(remainingMs / 60000);
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    remainingLabel = `${hours}h ${mins}m remaining`;
+  }
+  return { completedLabel, deleteLabel, remainingLabel };
+}
+
 export function AdminPage() {
   const { t } = useLanguage();
   const { products, pickupSettings, paymentSettings, refreshCatalog, navigate } = useStore();
@@ -213,9 +239,16 @@ export function AdminPage() {
           </p>
 
           {!configured && (
-            <p className="mt-4 rounded-xl bg-burgundy/10 p-3 text-xs font-medium text-burgundy">
-              `ADMIN_PASSWORD` environment variable is not configured on the server yet.
-            </p>
+            <div className="mt-4 space-y-2 rounded-xl border border-burgundy/25 bg-burgundy/10 p-3.5 text-xs text-burgundy">
+              <p className="font-semibold">
+                ADMIN_PASSWORD environment variable is not configured on the server yet.
+              </p>
+              <p className="leading-relaxed text-cocoa">
+                To enable owner login: open <strong>Vercel Project Settings &rarr; Environment Variables</strong>,
+                add <code>ADMIN_PASSWORD</code> with your chosen strong password, enable it for{' '}
+                <strong>Production</strong>, and redeploy.
+              </p>
+            </div>
           )}
 
           <form onSubmit={handleLogin} className="mt-6 space-y-4">
@@ -399,6 +432,18 @@ export function AdminPage() {
               </select>
             </div>
 
+            <div className="rounded-2xl border border-gold/35 bg-cream-light p-4 text-xs text-cocoa">
+              <p className="font-semibold text-burgundy">
+                Completed orders are automatically removed after 48 hours.
+              </p>
+              <p className="mt-1 leading-relaxed text-cocoa-muted">
+                When you mark an order as <strong>Collected / Completed</strong>, a 48-hour retention
+                countdown starts from the completion time. After 48 hours, the order and its customer
+                details are permanently deleted (unless a refund is pending or completed). Active orders
+                are never automatically deleted.
+              </p>
+            </div>
+
             {orders.length === 0 ? (
               <p className="rounded-2xl border border-gold/25 bg-surface p-8 text-center text-sm text-cocoa-muted">
                 No matching orders yet.
@@ -491,6 +536,25 @@ export function AdminPage() {
                         Submitted UPI Ref: <strong>{ord.upiReference}</strong>
                       </p>
                     )}
+                    {ord.orderStatus === 'collected_completed' &&
+                      ord.completedAt &&
+                      ord.paymentStatus !== 'refund_pending' &&
+                      ord.paymentStatus !== 'refunded' && (() => {
+                        const info = getRetentionInfo(ord.completedAt);
+                        return (
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-gold/30 bg-cream-light px-3.5 py-2 text-[11px] text-cocoa">
+                            <span>
+                              Completed: <strong>{info.completedLabel}</strong>
+                            </span>
+                            <span>
+                              Scheduled Deletion: <strong>{info.deleteLabel}</strong>
+                            </span>
+                            <span className="font-semibold text-burgundy">
+                              {info.remainingLabel}
+                            </span>
+                          </div>
+                        );
+                      })()}
                   </div>
                 ))}
               </div>
