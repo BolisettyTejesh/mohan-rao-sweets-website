@@ -3,6 +3,7 @@ import { useLanguage } from './i18n/LanguageContext';
 import { WelcomeOverlay } from './components/WelcomeOverlay';
 import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
+import { QuickMenu } from './components/QuickMenu';
 import { Hero } from './components/Hero';
 import { About } from './components/About';
 import { SweetGallery } from './components/SweetGallery';
@@ -75,6 +76,7 @@ export default function App() {
       </main>
 
       <Footer />
+      <QuickMenu />
       <MobileCallBar />
     </div>
   );

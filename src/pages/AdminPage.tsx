@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ADMIN_TRANSLATIONS, type AdminLang } from '../i18n/adminTranslations';
+import { TRANSLATIONS } from '../i18n/translations';
 import type {
   AdminStats,
   CatalogProduct,
@@ -43,6 +44,17 @@ type AdminTab = 'home' | 'products' | 'add' | 'orders' | 'prices' | 'schedule' |
 const ADMIN_LANG_KEY = 'mrs_admin_lang';
 const TAB_TOKEN_KEY = 'mrs_admin_tab_token';
 const RETENTION_MS = 48 * 60 * 60 * 1000;
+
+function getAdminProductDisplayName(
+  productId: string,
+  baseName: string,
+  productType: ProductType,
+  lang: AdminLang
+): string {
+  const localizedBase =
+    lang === 'te' ? (TRANSLATIONS.te.sweets.itemNames[productId] ?? baseName) : baseName;
+  return getDisplayProductName(localizedBase, productType);
+}
 
 function getTabToken(): string {
   try {
@@ -657,9 +669,12 @@ export function AdminPage() {
     );
   }
 
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(productSearch.trim().toLowerCase())
-  );
+  const filteredProducts = products.filter((p) => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return true;
+    const teName = (TRANSLATIONS.te.sweets.itemNames[p.id] ?? p.name).toLowerCase();
+    return p.name.toLowerCase().includes(q) || teName.includes(q);
+  });
 
   const todayLabel = new Date().toLocaleDateString(adminLang === 'te' ? 'te-IN' : 'en-IN', {
     weekday: 'long',
@@ -873,7 +888,7 @@ export function AdminPage() {
 
                   <div className="flex flex-1 flex-col p-5">
                     <h3 className="font-serif text-lg font-bold text-burgundy">
-                      {getDisplayProductName(p.name, p.productType)}
+                      {getAdminProductDisplayName(p.id, p.name, p.productType, adminLang)}
                     </h3>
                     {p.description && (
                       <p className="mt-1 line-clamp-2 text-xs text-cocoa-muted">{p.description}</p>
@@ -1484,18 +1499,27 @@ export function AdminPage() {
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                      {ord.items.map((it, idx) => (
-                        <span
-                          key={idx}
-                          className="rounded-full border border-gold/30 bg-cream-light px-3 py-1.5 font-medium"
-                        >
-                          {it.productName} (
-                          {it.productType === 'box' || it.productType === 'packet'
-                            ? `${it.selectedOption || 'Option'} × ${it.quantity ?? 1}`
-                            : formatWeight(it.quantityGrams, adminLang)}
-                          )
-                        </span>
-                      ))}
+                      {ord.items.map((it, idx) => {
+                        const itemDisplay =
+                          adminLang === 'te'
+                            ? getDisplayProductName(
+                                TRANSLATIONS.te.sweets.itemNames[it.productId] ?? it.productName,
+                                it.productType || 'normal'
+                              )
+                            : it.productName;
+                        return (
+                          <span
+                            key={idx}
+                            className="rounded-full border border-gold/30 bg-cream-light px-3 py-1.5 font-medium"
+                          >
+                            {itemDisplay} (
+                            {it.productType === 'box' || it.productType === 'packet'
+                              ? `${it.selectedOption || 'Option'} × ${it.quantity ?? 1}`
+                              : formatWeight(it.quantityGrams, adminLang)}
+                            )
+                          </span>
+                        );
+                      })}
                       <span className="ml-auto text-sm font-bold text-burgundy">
                         {ord.finalTotal !== null ? formatInr(ord.finalTotal) : 'Price Pending'}
                       </span>
@@ -1580,7 +1604,13 @@ export function AdminPage() {
             />
             <div className="space-y-3">
               {filteredProducts.map((p) => (
-                <QuickPriceRow key={p.id} product={p} at={at} onSave={quickSaveTierPrices} />
+                <QuickPriceRow
+                  key={p.id}
+                  product={p}
+                  at={at}
+                  adminLang={adminLang}
+                  onSave={quickSaveTierPrices}
+                />
               ))}
             </div>
           </div>
@@ -1904,7 +1934,14 @@ export function AdminPage() {
             <h3 className="font-serif text-xl font-bold text-burgundy">
               {at.product.deleteConfirm}
             </h3>
-            <p className="mt-2 text-sm text-cocoa-muted">{deleteTarget.name}</p>
+            <p className="mt-2 text-sm text-cocoa-muted">
+              {getAdminProductDisplayName(
+                deleteTarget.id,
+                deleteTarget.name,
+                deleteTarget.productType,
+                adminLang
+              )}
+            </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
                 type="button"
@@ -1931,10 +1968,12 @@ export function AdminPage() {
 function QuickPriceRow({
   product,
   at,
+  adminLang,
   onSave,
 }: {
   product: CatalogProduct;
   at: (typeof ADMIN_TRANSLATIONS)['en'];
+  adminLang: AdminLang;
   onSave: (
     product: CatalogProduct,
     patch: {
@@ -2049,7 +2088,12 @@ function QuickPriceRow({
           )}
           <div>
             <p className="font-serif text-lg font-bold text-burgundy">
-              {getDisplayProductName(product.name, product.productType)}
+              {getAdminProductDisplayName(
+                product.id,
+                product.name,
+                product.productType,
+                adminLang
+              )}
             </p>
             <p className="text-[11px] text-cocoa-muted">
               {at.product.lastUpdated}: {updatedLabel}
