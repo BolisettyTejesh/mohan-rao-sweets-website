@@ -57,8 +57,8 @@ export const BUSINESS = {
 
 export const MEDIA = {
   hero: {
-    src: '/images/hero-mithai.jpg',
-    alt: 'Illustrative photograph of assorted traditional Indian sweets arranged on a brass platter with warm cream linen',
+    src: '/images/hero-mithai-dark.jpg',
+    alt: 'Low-key studio photograph of assorted traditional Indian sweets arranged on a brass-rimmed platter under warm golden spotlight',
   },
   about: {
     src: '/images/about-editorial.jpg',
