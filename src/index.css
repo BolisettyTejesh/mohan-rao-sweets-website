@@ -1,30 +1,40 @@
 @import "tailwindcss";
 
 @theme {
-  --color-cream: #FFF6E9;
-  --color-cream-warm: #F7E8D0;
-  --color-brown: #3B2113;
-  --color-brown-muted: #6E4B37;
-  --color-maroon: #7A1E1E;
-  --color-maroon-dark: #5C1414;
-  --color-gold: #C99700;
-  --color-gold-soft: #F3D98B;
+  --color-burgundy: #641E28;
+  --color-burgundy-dark: #4E161E;
+  --color-burgundy-soft: #7A2B36;
+  --color-cream: #F8F1E5;
+  --color-cream-deep: #EFE4D2;
+  --color-cream-light: #FCF9F4;
+  --color-gold: #C49A52;
+  --color-gold-dark: #9E7838;
+  --color-gold-soft: #DCC08B;
+  --color-cocoa: #342820;
+  --color-cocoa-muted: #65554A;
+  --color-cocoa-light: #8A7A6F;
   --color-surface: #FFFFFF;
 
-  --font-serif: "Fraunces", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-telugu: "Noto Sans Telugu", "Inter", sans-serif;
+
+  --shadow-editorial: 0 24px 60px -28px rgba(52, 40, 32, 0.22);
+  --shadow-card: 0 12px 32px -18px rgba(52, 40, 32, 0.14);
+  --shadow-card-hover: 0 20px 44px -20px rgba(100, 30, 40, 0.18);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FFF6E9;
-    color: #3B2113;
+    background-color: var(--color-cream);
+    color: var(--color-cocoa);
     overflow-x: clip;
   }
 
   body {
     overflow-x: clip;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   h1, h2, h3, h4 {
@@ -32,102 +42,99 @@
     text-wrap: balance;
   }
 
+  p {
+    text-wrap: pretty;
+  }
+
   :focus-visible {
-    outline: 2px solid #C99700;
-    outline-offset: 2px;
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  /* Telugu typography refinement: crisp Noto Sans Telugu, generous leading for vowel marks & vattulu */
+  html[lang="te"] {
+    font-family: var(--font-telugu);
+  }
+
+  html[lang="te"] h1,
+  html[lang="te"] h2,
+  html[lang="te"] h3,
+  html[lang="te"] h4 {
+    font-family: var(--font-telugu);
+    letter-spacing: 0;
+    line-height: 1.32;
+    font-weight: 600;
+  }
+
+  html[lang="te"] p,
+  html[lang="te"] li,
+  html[lang="te"] dd,
+  html[lang="te"] label,
+  html[lang="te"] input,
+  html[lang="te"] textarea {
+    line-height: 1.72;
+  }
+
+  html[lang="te"] .uppercase {
+    text-transform: none;
+    letter-spacing: 0.02em;
   }
 }
 
-/* Subtle light sweet-shop pattern for hero */
-.sweet-pattern {
-  background-image: radial-gradient(rgba(201, 151, 0, 0.14) 1px, transparent 1px);
-  background-size: 26px 26px;
-}
-
-/* 1. Hero Load Animations (transform & opacity only) */
-@keyframes heroWordSlide {
-  from {
+/* Welcome Namaste, floating petals, and refined menu reveal motion */
+@keyframes petalDrift {
+  0% {
+    transform: translate3d(0, -18px, 0) rotate(0deg);
     opacity: 0;
-    transform: translate3d(0, 36px, 0);
   }
-  to {
-    opacity: 0.14;
-    transform: translate3d(0, 0, 0);
+  15% {
+    opacity: 0.78;
+  }
+  80% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(var(--petal-drift, 28px), 108vh, 0) rotate(260deg);
+    opacity: 0;
   }
 }
 
-@keyframes heroPlateScale {
-  from {
-    opacity: 0;
-    transform: scale(0.92);
+@keyframes petalFloatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
   }
-  to {
+  50% {
+    transform: translate3d(8px, -12px, 0) rotate(18deg);
+  }
+}
+
+@keyframes namasteRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.92);
+  }
+  55% {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, -3px, 0) scale(1.015);
   }
-}
-
-@keyframes fadeUpIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 20px, 0);
-  }
-  to {
+  100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-.hero-word-anim {
-  animation: heroWordSlide 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.hero-plate-anim {
-  animation: heroPlateScale 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
-}
-
-.hero-fade-1 {
-  animation: fadeUpIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
-}
-
-.hero-fade-2 {
-  animation: fadeUpIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
-}
-
-.hero-fade-3 {
-  animation: fadeUpIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.44s both;
-}
-
-/* 3. Scroll Reveal */
-.reveal-up {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0);
-  transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.reveal-up.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-}
-
-/* 4. Moving Marquee Strip */
-@keyframes marqueeScroll {
-  from {
-    transform: translate3d(0, 0, 0);
+@keyframes haloPulse {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.55;
   }
-  to {
-    transform: translate3d(-50%, 0, 0);
+  50% {
+    transform: scale(1.06);
+    opacity: 0.92;
   }
 }
 
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marqueeScroll 28s linear infinite;
-}
-
-/* 5. Menu Tab Card Entrance */
-@keyframes tabCardIn {
+@keyframes fadeUpSoft {
   from {
     opacity: 0;
     transform: translate3d(0, 14px, 0);
@@ -138,41 +145,60 @@
   }
 }
 
-.tab-card-anim {
-  animation: tabCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+.animate-petal-drift {
+  animation: petalDrift linear infinite;
 }
 
-/* 8. Soft WhatsApp Sticky Pulse */
-@keyframes waSoftPulse {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.035);
-  }
+.animate-petal-float {
+  animation: petalFloatGentle 6s ease-in-out infinite;
 }
 
-.wa-soft-pulse {
-  animation: waSoftPulse 3.2s ease-in-out infinite;
+.animate-namaste-rise {
+  animation: namasteRise 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+.animate-halo-pulse {
+  animation: haloPulse 3.2s ease-in-out infinite;
+}
+
+.animate-fade-up-soft {
+  animation: fadeUpSoft 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Product card staggered reveal */
+.menu-card-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.menu-card-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.menu-card-reveal.is-visible:hover {
+  transform: translate3d(0, -4px, 0);
+}
+
+/* Subtle, refined CSS transitions respecting reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .hero-word-anim,
-  .hero-plate-anim,
-  .hero-fade-1,
-  .hero-fade-2,
-  .hero-fade-3,
-  .tab-card-anim,
-  .marquee-track,
-  .wa-soft-pulse {
-    animation: none !important;
+  html {
+    scroll-behavior: auto;
+  }
+
+  .menu-card-reveal {
     opacity: 1 !important;
     transform: none !important;
   }
 
-  .reveal-up {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

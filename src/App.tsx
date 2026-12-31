@@ -1,31 +1,83 @@
-import { SiteHeader } from './components/shop/SiteHeader';
-import { HeroSection } from './components/shop/HeroSection';
-import { MarqueeStrip } from './components/shop/MarqueeStrip';
-import { BestsellersSection } from './components/shop/BestsellersSection';
-import { FullMenuSection } from './components/shop/FullMenuSection';
-import { ExplodedViewSection } from './components/shop/ExplodedViewSection';
-import { FreshMakingSection } from './components/shop/FreshMakingSection';
-import { WhyHereSection } from './components/shop/WhyHereSection';
-import { VisitUsSection } from './components/shop/VisitUsSection';
-import { SiteFooter } from './components/shop/SiteFooter';
-import { StickyMobileBar } from './components/shop/StickyMobileBar';
+import { useStore } from './context/StoreContext';
+import { useLanguage } from './i18n/LanguageContext';
+import { WelcomeOverlay } from './components/WelcomeOverlay';
+import { Navbar } from './components/Navbar';
+import { CartDrawer } from './components/CartDrawer';
+import { QuickMenu } from './components/QuickMenu';
+import { Hero } from './components/Hero';
+import { About } from './components/About';
+import { SweetGallery } from './components/SweetGallery';
+import { WhyChooseUs } from './components/WhyChooseUs';
+import { Occasions } from './components/Occasions';
+import { Location } from './components/Location';
+import { Contact } from './components/Contact';
+import { ThankYou } from './components/ThankYou';
+import { Footer } from './components/Footer';
+import { MobileCallBar } from './components/MobileCallBar';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { OrderPage } from './pages/OrderPage';
+import { InvoicePage } from './pages/InvoicePage';
+import { AdminPage } from './pages/AdminPage';
 
 export default function App() {
+  const { t, isTransitioning } = useLanguage();
+  const { routePath } = useStore();
+
+  // Independent standalone layout for /admin (no customer header, nav, footer, or welcome overlay)
+  if (routePath === '/admin' || routePath.startsWith('/admin/')) {
+    return (
+      <div className="min-h-screen bg-cream text-cocoa">
+        <AdminPage />
+      </div>
+    );
+  }
+
+  const renderMain = () => {
+    if (routePath === '/cart') return <CartPage />;
+    if (routePath === '/checkout') return <CheckoutPage />;
+    if (routePath === '/order') return <OrderPage />;
+    if (routePath === '/invoice') return <InvoicePage />;
+
+    return (
+      <>
+        <Hero />
+        <About />
+        <SweetGallery />
+        <WhyChooseUs />
+        <Occasions />
+        <Location />
+        <Contact />
+        <ThankYou />
+      </>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-[#FFF6E9] pb-20 text-[#3B2113] md:pb-0">
-      <SiteHeader />
-      <main>
-        <HeroSection />
-        <MarqueeStrip />
-        <BestsellersSection />
-        <FullMenuSection />
-        <ExplodedViewSection />
-        <FreshMakingSection />
-        <WhyHereSection />
-        <VisitUsSection />
+    <div className="min-h-screen bg-cream text-cocoa">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-burgundy focus:px-5 focus:py-2.5 focus:text-sm focus:font-medium focus:text-surface print:hidden"
+      >
+        {t.accessibility.skipToContent}
+      </a>
+
+      <WelcomeOverlay />
+      <Navbar />
+      <CartDrawer />
+
+      <main
+        id="main-content"
+        className={`transition-opacity duration-200 ease-out ${
+          isTransitioning ? 'opacity-65' : 'opacity-100'
+        }`}
+      >
+        {renderMain()}
       </main>
-      <SiteFooter />
-      <StickyMobileBar />
+
+      <Footer />
+      <QuickMenu />
+      <MobileCallBar />
     </div>
   );
 }
