@@ -17,8 +17,7 @@ export function Footer() {
   ];
 
   return (
-    <footer className="bg-burgundy pb-24 text-cream print:hidden md:pb-0">
-      <div className="h-px w-full bg-gradient-to-r from-transparent via-gold/60 to-transparent" />
+    <footer className="border-t border-gold/30 bg-burgundy pb-24 text-cream print:hidden md:pb-0">
 
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-10 lg:py-20">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-12">

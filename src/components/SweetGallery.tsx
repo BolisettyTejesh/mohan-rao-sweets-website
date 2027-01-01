@@ -98,12 +98,12 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
     <article
       ref={ref}
       style={{ transitionDelay: `${delayMs}ms` }}
-      className={`menu-card-reveal group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-gold/20 bg-surface shadow-[var(--shadow-card)] hover:border-gold/55 hover:shadow-[var(--shadow-card-hover)] ${
+      className={`reveal-item group flex h-full flex-col rounded-2xl border border-gold/25 bg-surface p-2 shadow-[var(--shadow-card)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/60 hover:shadow-[var(--shadow-card-hover)] ${
         visible ? 'is-visible' : ''
       }`}
     >
-      {/* 4:3 Product Image / Placeholder */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-cream-light">
+      {/* 4:3 Product Image / Placeholder (nested radius: 16px outer - 8px padding = 8px inner) */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-cream-light">
         {product.image && !product.isPlaceholder ? (
           <img
             src={product.image}
@@ -112,12 +112,12 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
             height={480}
             loading="lazy"
             decoding="async"
-            className={`h-full w-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-105 ${
+            className={`h-full w-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 ${
               !product.isAvailable ? 'opacity-65 grayscale-[35%]' : ''
             }`}
           />
         ) : (
-          <div className="relative flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-cream-light via-cream to-cream-deep px-4 text-center">
+          <div className="relative flex h-full w-full flex-col items-center justify-center bg-cream-light px-4 text-center">
             <div
               className="pointer-events-none absolute inset-3 rounded-2xl border border-dashed border-gold/40"
               aria-hidden="true"
@@ -144,12 +144,10 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-3 pt-4">
         <h3
-          className={`font-semibold text-burgundy transition-colors duration-200 group-hover:text-burgundy-dark ${
-            language === 'te'
-              ? 'text-[1.05rem] leading-relaxed'
-              : 'font-serif text-lg leading-snug'
+          className={`title-2 font-semibold text-burgundy transition-colors duration-300 group-hover:text-burgundy-dark ${
+            language === 'te' ? 'leading-relaxed' : 'leading-snug'
           }`}
           lang={language}
         >
@@ -170,7 +168,7 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
                   {formatInr(activeOriginalPrice)}
                 </span>
               )}
-              <span className="text-sm font-bold text-burgundy">
+              <span className="tabular-price body-4 text-burgundy">
                 {formatInr(activeSellingPrice)}
               </span>
               <span className="text-[11px] text-cocoa-muted">
@@ -322,10 +320,10 @@ function MenuCard({ product, index }: { product: CatalogProduct; index: number }
             type="button"
             disabled={!product.isAvailable || (isPackageType && availableOptions.length === 0)}
             onClick={handleAdd}
-            className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium transition-all duration-200 disabled:cursor-not-allowed disabled:bg-cocoa-light/30 disabled:text-cocoa-muted ${
+            className={`button-sm flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 py-2.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-cocoa-light/30 disabled:text-cocoa-muted ${
               justAdded
                 ? 'bg-gold-dark text-surface'
-                : 'bg-burgundy text-surface shadow-xs hover:bg-burgundy-dark'
+                : 'bg-burgundy text-surface hover:bg-burgundy-dark'
             }`}
           >
             {justAdded ? (
@@ -358,22 +356,22 @@ export function SweetGallery() {
 
   return (
     <section id="our-sweets" className="bg-cream py-20 sm:py-24 lg:py-28">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-10">
         {/* Section Header */}
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold tracking-[0.22em] text-gold-dark uppercase">
+        <div className="mx-auto max-w-[680px] text-center">
+          <p className="caption-3 tracking-[0.18em] text-gold-dark uppercase">
             {t.sweets.eyebrow}
           </p>
           <h2
-            className={`mt-3 font-semibold text-burgundy sm:text-4xl lg:text-[2.75rem] ${
-              language === 'te' ? 'text-2xl leading-[1.3]' : 'font-serif text-3xl leading-[1.16]'
+            className={`heading-2 mt-3 text-burgundy ${
+              language === 'te' ? 'leading-[1.3]' : ''
             }`}
             lang={language}
           >
             {t.sweets.heading}
           </h2>
           <GoldDivider className="my-5" />
-          <p className="text-base leading-relaxed text-cocoa-muted sm:text-lg">
+          <p className="body-3 text-cocoa-muted sm:text-lg">
             {t.sweets.subheading}
           </p>
         </div>

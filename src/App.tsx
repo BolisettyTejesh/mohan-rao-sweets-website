@@ -8,6 +8,7 @@ import { Hero } from './components/Hero';
 import { About } from './components/About';
 import { SweetGallery } from './components/SweetGallery';
 import { WhyChooseUs } from './components/WhyChooseUs';
+import { TaglineReveal } from './components/TaglineReveal';
 import { Occasions } from './components/Occasions';
 import { Location } from './components/Location';
 import { Contact } from './components/Contact';
@@ -44,6 +45,7 @@ export default function App() {
         <Hero />
         <About />
         <SweetGallery />
+        <TaglineReveal />
         <WhyChooseUs />
         <Occasions />
         <Location />

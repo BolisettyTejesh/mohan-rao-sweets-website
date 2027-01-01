@@ -8,7 +8,7 @@ export function Hero() {
   const sectionRef = useRef<HTMLElement>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
 
-  // Scroll camera: smooth zoom-in toward the central mithai platter on scroll
+  // Scroll camera: throttled via requestAnimationFrame for smooth push-in zoom
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
@@ -48,23 +48,19 @@ export function Hero() {
     <section
       ref={sectionRef}
       id="home"
-      className="relative flex min-h-[92vh] items-center overflow-hidden bg-[#12080A] text-cream sm:min-h-screen"
+      className="relative -mt-20 flex min-h-screen items-center overflow-hidden bg-[#131209] pt-24 pb-16 text-cream"
     >
-      {/* 1. Low-key cinematic lighting & blurred background depth */}
+      {/* Low-key dark studio spotlight & blurred ambient depth */}
       <div
         className="pointer-events-none absolute inset-0 z-0"
         aria-hidden="true"
         style={{
           background:
-            'radial-gradient(circle at 64% 48%, rgba(196, 154, 82, 0.22) 0%, rgba(100, 30, 40, 0.28) 32%, rgba(18, 8, 10, 0.96) 72%, #0D0507 100%)',
+            'radial-gradient(circle at 64% 48%, rgba(196, 154, 82, 0.2) 0%, rgba(100, 30, 40, 0.24) 32%, rgba(19, 18, 9, 0.96) 72%, #000000 100%)',
         }}
       />
-      <div
-        className="pointer-events-none absolute top-1/4 right-1/4 z-0 h-80 w-80 rounded-full bg-gold/15 blur-3xl sm:h-[28rem] sm:w-[28rem]"
-        aria-hidden="true"
-      />
 
-      {/* 2. Type in the scene: massive display typography behind the central mithai platter */}
+      {/* Type in the scene: massive display typography behind the central mithai platter */}
       <div
         className="pointer-events-none absolute inset-0 z-[5] flex select-none items-center justify-center overflow-hidden px-4"
         aria-hidden="true"
@@ -74,15 +70,15 @@ export function Hero() {
           willChange: 'transform',
         }}
       >
-        <div className="text-center font-serif font-bold uppercase tracking-[0.06em] text-gold-soft leading-[0.88]">
-          <div className="text-[clamp(3.6rem,14vw,12rem)]">MOHAN RAO</div>
-          <div className="mt-1 text-[clamp(2.4rem,9.5vw,8rem)] tracking-[0.18em] text-cream/80">
+        <div className="text-center font-bold uppercase tracking-[0.06em] text-gold-soft leading-none">
+          <div className="text-6xl sm:text-8xl lg:text-9xl">MOHAN RAO</div>
+          <div className="mt-2 text-4xl tracking-[0.18em] text-cream/80 sm:text-6xl lg:text-7xl">
             SWEETS
           </div>
         </div>
       </div>
 
-      {/* 3. Full-bleed centerpiece mithai platter (sharp center, blended edges, scroll-camera zoom) */}
+      {/* Full-bleed centerpiece mithai platter (sharp center, scroll-camera zoom) */}
       <div
         className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center lg:justify-end lg:pr-[4%]"
         aria-hidden="true"
@@ -113,71 +109,58 @@ export function Hero() {
         </div>
       </div>
 
-      {/* Low-key left-to-right gradient scrim so editorial copy remains crisp on mobile & desktop */}
+      {/* Scrim for crisp text contrast on mobile & desktop */}
       <div
         className="pointer-events-none absolute inset-0 z-[12]"
         aria-hidden="true"
         style={{
           background:
-            'linear-gradient(95deg, rgba(16, 7, 9, 0.92) 0%, rgba(16, 7, 9, 0.78) 38%, rgba(16, 7, 9, 0.25) 68%, rgba(16, 7, 9, 0.45) 100%)',
+            'linear-gradient(95deg, rgba(19, 18, 9, 0.94) 0%, rgba(19, 18, 9, 0.8) 40%, rgba(19, 18, 9, 0.25) 70%, rgba(19, 18, 9, 0.45) 100%)',
         }}
       />
 
-      {/* 4. Foreground depth-of-field blurred spice & nut accents */}
+      {/* Foreground depth-of-field blurred spice & nut accents */}
       <div className="pointer-events-none absolute inset-0 z-[15] overflow-hidden" aria-hidden="true">
-        {/* Blurred foreground pistachio & saffron tones (top-right) */}
-        <div className="absolute -top-6 right-[8%] h-24 w-32 rotate-12 rounded-full bg-gradient-to-br from-[#8BA668]/45 to-[#C49A52]/30 blur-[8px]" />
-        {/* Blurred foreground cashew/cardamom bokeh (bottom-right) */}
-        <div className="absolute bottom-8 right-[6%] h-28 w-36 -rotate-12 rounded-full bg-gradient-to-tr from-[#E6C792]/35 via-[#C49A52]/25 to-transparent blur-[7px]" />
+        <div className="absolute -top-6 right-[8%] h-24 w-32 rotate-12 rounded-full bg-[#8BA668]/35 blur-[8px]" />
+        <div className="absolute bottom-8 right-[6%] h-28 w-36 -rotate-12 rounded-full bg-[#E6C792]/30 blur-[7px]" />
         <div className="absolute bottom-20 right-[22%] h-14 w-20 rotate-45 rounded-full bg-[#D97736]/25 blur-[6px]" />
-        {/* Blurred foreground warm spice accent (bottom-left) */}
-        <div className="absolute -bottom-6 left-[10%] h-24 w-32 rotate-6 rounded-full bg-gradient-to-tr from-[#C49A52]/25 to-[#7A2B36]/25 blur-[9px]" />
+        <div className="absolute -bottom-6 left-[10%] h-24 w-32 rotate-6 rounded-full bg-[#C49A52]/20 blur-[9px]" />
       </div>
 
-      {/* 5. Foreground Editorial Content & CTAs */}
-      <div className="relative z-20 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-10">
-        <div className="max-w-xl lg:max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-[#231014]/80 px-4 py-1.5 text-xs font-medium tracking-wide text-gold-soft backdrop-blur-sm">
+      {/* Foreground Editorial Content (B5: max-w 680px, single primary CTA, #FFFFFF -> #9B9B9B heading gradient) */}
+      <div className="relative z-20 mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-10">
+        <div className="max-w-[680px]">
+          <div className="caption-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-[#1F1F1F]/85 px-4 py-1.5 text-gold-soft backdrop-blur-sm">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
             <span>{t.brand.locationShort}</span>
           </div>
 
           <h1
-            className={`mt-6 font-serif font-semibold text-cream drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)] ${
-              language === 'te'
-                ? 'text-[2.15rem] leading-[1.28] sm:text-[2.7rem] lg:text-[3.05rem] xl:text-[3.35rem]'
-                : 'text-[2.45rem] leading-[1.06] tracking-tight sm:text-5xl lg:text-[3.6rem] xl:text-[4rem]'
+            className={`heading-1 mt-6 bg-gradient-to-r from-[#FFFFFF] to-[#9B9B9B] bg-clip-text text-transparent ${
+              language === 'te' ? 'leading-[1.28]' : 'leading-tight'
             }`}
           >
             {t.hero.headlineStart}
-            <span
-              className={`font-medium text-gold-soft ${language === 'en' ? 'italic' : ''}`}
-            >
-              {t.hero.headlineAccent}
-            </span>
+            <span className="text-gold-soft">{t.hero.headlineAccent}</span>
           </h1>
 
           <p
-            className="mt-4 text-sm font-semibold tracking-wide text-gold sm:text-base"
+            className="title-3 mt-4 text-gold"
             style={{ fontFamily: 'var(--font-telugu)' }}
             lang="te"
           >
             ప్రతి మిఠాయిలో ఆనందం
           </p>
 
-          <div className="my-5 flex items-center gap-3" aria-hidden="true">
-            <span className="h-px w-12 bg-gradient-to-r from-gold to-gold/20" />
-            <span className="h-1.5 w-1.5 rotate-45 bg-gold" />
-          </div>
-
-          <p className="max-w-lg text-base leading-relaxed text-cream/85 sm:text-lg">
+          <p className="body-2 mt-4 max-w-[680px] text-cream/85 sm:text-lg">
             {t.hero.supportingText}
           </p>
 
-          <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
+          {/* Single Primary CTA + subtle secondary direction link */}
+          <div className="mt-8 flex flex-wrap items-center gap-4">
             <a
               href={BUSINESS.primaryPhone.telHref}
-              className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-burgundy px-7 py-4 text-sm font-medium text-surface shadow-[0_14px_34px_-10px_rgba(196,154,82,0.35)] ring-1 ring-gold/40 transition-all duration-200 hover:-translate-y-0.5 hover:bg-burgundy-soft sm:w-auto"
+              className="button-md inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-burgundy px-7 py-3.5 text-surface ring-1 ring-gold/45 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-burgundy-soft active:scale-[0.98] sm:w-auto"
             >
               <Phone className="h-4 w-4 shrink-0 text-gold-soft" aria-hidden="true" />
               <span>{t.hero.primaryCta}</span>
@@ -187,39 +170,39 @@ export function Hero() {
               href={BUSINESS.directionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex w-full items-center justify-center gap-2.5 rounded-full border border-gold/45 bg-[#1F0E12]/75 px-7 py-4 text-sm font-medium text-cream backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-gold hover:bg-[#2C151A] sm:w-auto"
+              className="button-sm inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 bg-[#1F1F1F]/70 px-5 py-3 text-cream transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold/60 hover:bg-[#272727] active:scale-[0.98] sm:w-auto"
             >
               <MapPin className="h-4 w-4 shrink-0 text-gold-soft" aria-hidden="true" />
               <span>{t.hero.secondaryCta}</span>
             </a>
           </div>
 
-          {/* Quiet factual store strip */}
-          <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-gold/25 pt-6 sm:grid-cols-2">
+          {/* Proof strip: verified store hours & direct phone */}
+          <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-white/15 pt-6 sm:grid-cols-2">
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-[#231014]/80 text-gold-soft">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-[#1F1F1F] text-gold-soft">
                 <Clock className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <dt className="text-[11px] font-semibold tracking-[0.16em] text-gold uppercase">
+                <dt className="caption-3 tracking-[0.14em] text-gold uppercase">
                   {t.hero.openEveryDayLabel}
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-cream/90">{t.brand.hoursTime}</dd>
+                <dd className="body-5 mt-0.5 text-cream/90">{t.brand.hoursTime}</dd>
               </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-[#231014]/80 text-gold-soft">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-[#1F1F1F] text-gold-soft">
                 <Phone className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <dt className="text-[11px] font-semibold tracking-[0.16em] text-gold uppercase">
+                <dt className="caption-3 tracking-[0.14em] text-gold uppercase">
                   {t.hero.directEnquiryLabel}
                 </dt>
-                <dd className="mt-0.5 text-sm font-medium text-cream/90">
+                <dd className="body-5 tabular-price mt-0.5 text-cream/90">
                   <a
                     href={BUSINESS.primaryPhone.telHref}
-                    className="transition-colors hover:text-gold-soft"
+                    className="transition-colors duration-300 hover:text-gold-soft"
                   >
                     {BUSINESS.primaryPhone.display}
                   </a>
