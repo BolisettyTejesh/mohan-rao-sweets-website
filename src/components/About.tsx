@@ -21,7 +21,7 @@ export function About() {
         {/* Left: Editorial-style photograph with nested corner radius (16px outer, 8px inner) */}
         <div className="lg:col-span-5">
           <div className="mx-auto max-w-md rounded-2xl border border-gold/30 bg-cream p-2 shadow-[var(--shadow-editorial)] lg:max-w-none">
-            <div className="overflow-hidden rounded-lg bg-cream-deep">
+            <div className={`curtain-reveal overflow-hidden rounded-lg bg-cream-deep ${visible ? 'is-visible' : ''}`}>
               <img
                 src={MEDIA.about.src}
                 alt={t.about.imageAlt}

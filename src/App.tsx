@@ -5,6 +5,8 @@ import { Navbar } from './components/Navbar';
 import { CartDrawer } from './components/CartDrawer';
 import { QuickMenu } from './components/QuickMenu';
 import { Hero } from './components/Hero';
+import { HeritageTicker } from './components/HeritageTicker';
+import { ScrollProgressBar } from './components/ScrollProgressBar';
 import { About } from './components/About';
 import { SweetGallery } from './components/SweetGallery';
 import { WhyChooseUs } from './components/WhyChooseUs';
@@ -43,6 +45,7 @@ export default function App() {
     return (
       <>
         <Hero />
+        <HeritageTicker />
         <About />
         <SweetGallery />
         <TaglineReveal />
@@ -65,6 +68,7 @@ export default function App() {
       </a>
 
       <WelcomeOverlay />
+      <ScrollProgressBar />
       <Navbar />
       <CartDrawer />
 

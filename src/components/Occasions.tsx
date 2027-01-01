@@ -72,7 +72,7 @@ export function Occasions() {
           {/* Wide Lifestyle Image Column (nested radius: 16px outer, 8px inner) */}
           <div className="lg:col-span-7">
             <div className="rounded-2xl border border-gold-soft/35 bg-burgundy-dark p-2 shadow-[0_28px_70px_-28px_rgba(20,8,10,0.6)]">
-              <div className="relative overflow-hidden rounded-lg bg-burgundy-dark">
+              <div className={`curtain-reveal relative overflow-hidden rounded-lg bg-burgundy-dark ${visible ? 'is-visible' : ''}`}>
                 <img
                   src={MEDIA.occasions.src}
                   alt={t.occasions.imageAlt}

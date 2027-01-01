@@ -119,48 +119,61 @@ export function Hero() {
         }}
       />
 
-      {/* Foreground depth-of-field blurred spice & nut accents */}
+      {/* Foreground depth-of-field blurred spice & nut accents + subtle floating gold dust */}
       <div className="pointer-events-none absolute inset-0 z-[15] overflow-hidden" aria-hidden="true">
         <div className="absolute -top-6 right-[8%] h-24 w-32 rotate-12 rounded-full bg-[#8BA668]/35 blur-[8px]" />
         <div className="absolute bottom-8 right-[6%] h-28 w-36 -rotate-12 rounded-full bg-[#E6C792]/30 blur-[7px]" />
         <div className="absolute bottom-20 right-[22%] h-14 w-20 rotate-45 rounded-full bg-[#D97736]/25 blur-[6px]" />
         <div className="absolute -bottom-6 left-[10%] h-24 w-32 rotate-6 rounded-full bg-[#C49A52]/20 blur-[9px]" />
+        <span className="animate-gold-dust absolute top-[26%] right-[32%] h-1.5 w-1.5 rounded-full bg-gold-soft" />
+        <span className="animate-gold-dust absolute top-[58%] right-[16%] h-1 w-1 rounded-full bg-gold" style={{ animationDelay: '1.6s' }} />
+        <span className="animate-gold-dust absolute top-[38%] right-[14%] h-1.5 w-1.5 rounded-full bg-gold-soft/80" style={{ animationDelay: '3.1s' }} />
       </div>
 
-      {/* Foreground Editorial Content (B5: max-w 680px, single primary CTA, #FFFFFF -> #9B9B9B heading gradient) */}
+      {/* Foreground Editorial Content (staggered couture entrance) */}
       <div className="relative z-20 mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 lg:px-10">
         <div className="max-w-[680px]">
-          <div className="caption-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-[#1F1F1F]/85 px-4 py-1.5 text-gold-soft backdrop-blur-sm">
+          <div
+            className="animate-luxury-rise caption-4 inline-flex items-center gap-2 rounded-full border border-gold/40 bg-[#1F1F1F]/85 px-4 py-1.5 text-gold-soft backdrop-blur-sm"
+            style={{ animationDelay: '80ms' }}
+          >
             <MapPin className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden="true" />
             <span>{t.brand.locationShort}</span>
           </div>
 
           <h1
-            className={`heading-1 mt-6 bg-gradient-to-r from-[#FFFFFF] to-[#9B9B9B] bg-clip-text text-transparent ${
+            className={`animate-luxury-rise heading-1 mt-6 bg-gradient-to-r from-[#FFFFFF] to-[#9B9B9B] bg-clip-text text-transparent ${
               language === 'te' ? 'leading-[1.28]' : 'leading-tight'
             }`}
+            style={{ animationDelay: '180ms' }}
           >
             {t.hero.headlineStart}
             <span className="text-gold-soft">{t.hero.headlineAccent}</span>
           </h1>
 
           <p
-            className="title-3 mt-4 text-gold"
-            style={{ fontFamily: 'var(--font-telugu)' }}
+            className="animate-luxury-rise title-3 mt-4 text-gold"
+            style={{ fontFamily: 'var(--font-telugu)', animationDelay: '280ms' }}
             lang="te"
           >
             ప్రతి మిఠాయిలో ఆనందం
           </p>
 
-          <p className="body-2 mt-4 max-w-[680px] text-cream/85 sm:text-lg">
+          <p
+            className="animate-luxury-rise body-2 mt-4 max-w-[680px] text-cream/85 sm:text-lg"
+            style={{ animationDelay: '360ms' }}
+          >
             {t.hero.supportingText}
           </p>
 
-          {/* Single Primary CTA + subtle secondary direction link */}
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          {/* Single Primary CTA with specular gold sheen + subtle secondary direction link */}
+          <div
+            className="animate-luxury-rise mt-8 flex flex-wrap items-center gap-4"
+            style={{ animationDelay: '440ms' }}
+          >
             <a
               href={BUSINESS.primaryPhone.telHref}
-              className="button-md inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-burgundy px-7 py-3.5 text-surface ring-1 ring-gold/45 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-burgundy-soft active:scale-[0.98] sm:w-auto"
+              className="luxury-sheen button-md inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-burgundy px-7 py-3.5 text-surface ring-1 ring-gold/45 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-burgundy-soft active:scale-[0.98] sm:w-auto"
             >
               <Phone className="h-4 w-4 shrink-0 text-gold-soft" aria-hidden="true" />
               <span>{t.hero.primaryCta}</span>
@@ -178,7 +191,10 @@ export function Hero() {
           </div>
 
           {/* Proof strip: verified store hours & direct phone */}
-          <dl className="mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-white/15 pt-6 sm:grid-cols-2">
+          <dl
+            className="animate-luxury-rise mt-10 grid max-w-lg grid-cols-1 gap-4 border-t border-white/15 pt-6 sm:grid-cols-2"
+            style={{ animationDelay: '520ms' }}
+          >
             <div className="flex items-start gap-3">
               <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-gold/30 bg-[#1F1F1F] text-gold-soft">
                 <Clock className="h-4 w-4" aria-hidden="true" />
